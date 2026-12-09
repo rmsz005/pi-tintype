@@ -1,0 +1,39 @@
+#!/bin/sh
+# Reboots the Pi when the default gateway has been unreachable for FAILS_MAX checks in a row.
+# The hardware watchdog only catches kernel hangs; this catches a wedged Wi-Fi chip.
+# A reboot cannot help when the router itself refuses the Pi, so each reboot that did not
+# bring the gateway back doubles the wait before the next one (3, 6, 12, 24, then 48 min).
+# Runs as its own dynamic user (deploy/pi/systemd/net-watchdog.service): it asks
+# for the reboot by exiting with 10, and systemd reboots.
+LOG=/var/lib/net-watchdog/log
+STATE=/var/lib/net-watchdog/reboots  # reboots in a row without the gateway coming back
+INTERVAL=30
+FAILS_MAX=6
+# GATEWAY: the address to ping. Empty = the default route's gateway, looked up at each check.
+# Set it in /etc/default/net-watchdog to watch the router itself, not just any gateway.
+GATEWAY=
+[ -r /etc/default/net-watchdog ] && . /etc/default/net-watchdog
+mkdir -p "${STATE%/*}"
+reboots=$(cat "$STATE" 2>/dev/null) || reboots=0
+case "$reboots" in '' | *[!0-9]*) reboots=0 ;; esac
+need=$FAILS_MAX
+i=0; while [ "$i" -lt "$reboots" ] && [ "$i" -lt 4 ]; do need=$((need * 2)); i=$((i + 1)); done
+echo "$(date "+%F %T") started (uptime $(cut -d. -f1 /proc/uptime)s, $reboots reboots in a row, reboot after $need failed checks)" >> "$LOG"
+sleep 300   # give Wi-Fi time to come up after boot
+fails=0
+while sleep "$INTERVAL"; do
+  gw=${GATEWAY:-$(ip route show default 2>/dev/null | awk '{print $3; exit}')}
+  if [ -n "$gw" ] && ping -c 2 -W 3 "$gw" >/dev/null 2>&1; then
+    [ "$fails" -gt 0 ] && echo "$(date "+%F %T") gateway back after $fails failed checks" >> "$LOG"
+    fails=0
+    if [ "$reboots" -gt 0 ]; then reboots=0; need=$FAILS_MAX; echo 0 > "$STATE"; fi
+  else
+    fails=$((fails + 1))
+    echo "$(date "+%F %T") gateway ${gw:-<none>} unreachable ($fails/$need)" >> "$LOG"
+    if [ "$fails" -ge "$need" ]; then
+      echo "$(date "+%F %T") rebooting" >> "$LOG"
+      echo $((reboots + 1)) > "$STATE"
+      exit 10
+    fi
+  fi
+done

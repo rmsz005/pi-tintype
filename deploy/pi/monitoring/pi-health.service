@@ -1,0 +1,26 @@
+[Unit]
+Description=Pi health numbers for node_exporter (journal errors, throttling)
+
+[Service]
+Type=oneshot
+RuntimeDirectory=pi-health
+RuntimeDirectoryPreserve=yes
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/pi-health
+# No root: the journal through group systemd-journal, vcgencmd through group
+# video (/dev/vcio), the unit states over D-Bus. A fixed system user, not
+# DynamicUser: without nss-systemd (DietPi) dbus-daemon cannot look up a
+# dynamic uid and drops the connection. monitoring.sh creates the user.
+User=pi-health
+Group=pi-health
+SupplementaryGroups=systemd-journal video
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+# DynamicUser turned these on by itself; a fixed user needs them set.
+RemoveIPC=yes
+RestrictSUIDSGID=yes

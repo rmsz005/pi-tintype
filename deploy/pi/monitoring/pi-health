@@ -1,0 +1,44 @@
+#!/bin/sh
+# Writes what node_exporter can't see itself to its textfile directory:
+# error and warning lines each camera unit logged in the last
+# 10 minutes, the units' state and restart counts, and the Pi's throttling
+# flags. Run every minute by pi-health.timer.
+set -eu
+dir=/run/pi-health
+out=$dir/pi-health.prom
+tmp=$(mktemp "$dir/.pi-health.XXXXXX")
+{
+	echo '# HELP pi_journal_lines_10m Log lines of a unit in the last 10 minutes, by priority.'
+	echo '# TYPE pi_journal_lines_10m gauge'
+	for unit in ocellus tintype; do
+		err=$(journalctl -q -u "$unit" -p 0..3 --since -10min -o cat --no-pager | wc -l)
+		warn=$(journalctl -q -u "$unit" -p 4..4 --since -10min -o cat --no-pager | wc -l)
+		echo "pi_journal_lines_10m{unit=\"$unit.service\",priority=\"err\"} $err"
+		echo "pi_journal_lines_10m{unit=\"$unit.service\",priority=\"warning\"} $warn"
+	done
+	echo '# HELP pi_unit_active 1 when the unit is active.'
+	echo '# TYPE pi_unit_active gauge'
+	for unit in ocellus tintype; do
+		[ "$(systemctl show "$unit" -p ActiveState --value)" = active ] && a=1 || a=0
+		echo "pi_unit_active{unit=\"$unit.service\"} $a"
+	done
+	echo '# HELP pi_unit_restarts_total Times systemd restarted the unit since boot.'
+	echo '# TYPE pi_unit_restarts_total counter'
+	for unit in ocellus tintype; do
+		n=$(systemctl show "$unit" -p NRestarts --value)
+		echo "pi_unit_restarts_total{unit=\"$unit.service\"} ${n:-0}"
+	done
+	if t=$(vcgencmd get_throttled 2>/dev/null); then
+		v=$((${t#*=}))
+		echo '# HELP pi_throttled Raspberry Pi throttling flags (vcgencmd get_throttled), 1 when set.'
+		echo '# TYPE pi_throttled gauge'
+		echo "pi_throttled{flag=\"under_voltage_now\"} $((v & 1))"
+		echo "pi_throttled{flag=\"freq_capped_now\"} $((v >> 1 & 1))"
+		echo "pi_throttled{flag=\"throttled_now\"} $((v >> 2 & 1))"
+		echo "pi_throttled{flag=\"temp_limit_now\"} $((v >> 3 & 1))"
+		echo "pi_throttled{flag=\"under_voltage_since_boot\"} $((v >> 16 & 1))"
+		echo "pi_throttled{flag=\"throttled_since_boot\"} $((v >> 18 & 1))"
+	fi
+} > "$tmp"
+chmod 644 "$tmp"
+mv "$tmp" "$out"

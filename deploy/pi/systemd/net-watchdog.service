@@ -1,0 +1,28 @@
+[Unit]
+Description=Reboot if the network gateway stays unreachable
+After=network-online.target
+# No root: net-watchdog exits with 10 to ask for a reboot. That exit is not
+# restarted (RestartPreventExitStatus=), the unit fails, and systemd itself
+# reboots (FailureAction=). Any other exit is restarted, with no start limit,
+# so only exit 10 can fail the unit.
+StartLimitIntervalSec=0
+FailureAction=reboot
+
+[Service]
+ExecStart=/usr/local/sbin/net-watchdog
+Restart=always
+RestartSec=5
+RestartPreventExitStatus=10
+DynamicUser=yes
+# The reboot count and the log (/var/lib/net-watchdog).
+StateDirectory=net-watchdog
+# ping uses ICMP datagram sockets (net.ipv4.ping_group_range), no raw socket.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

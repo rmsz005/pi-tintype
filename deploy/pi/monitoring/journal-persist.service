@@ -1,0 +1,23 @@
+# Keeps the system journal on disk, so a crash's logs survive the reboot
+# For systems whose /var/log is a RAM disk that is cleared on a
+# schedule (DietPi's RAMlog): the journal lives in /var/lib/journal, reached
+# through a symlink that such cleaners don't follow. systemd's own flush runs
+# too early in the boot for that link, so this unit makes the link and asks
+# journald to move to disk. If anything here fails, journald simply stays in
+# memory, as before. To undo by hand: systemctl disable journal-persist,
+# journalctl --relinquish-var, rm /var/log/journal (the files stay in
+# /var/lib/journal).
+[Unit]
+Description=Keep the journal on disk (/var/lib/journal)
+After=systemd-journald.service local-fs.target
+RequiresMountsFor=/var/log /var/lib
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/mkdir -p /var/lib/journal
+ExecStart=/bin/ln -sfn /var/lib/journal /var/log/journal
+ExecStart=/usr/bin/journalctl --flush
+
+[Install]
+WantedBy=multi-user.target

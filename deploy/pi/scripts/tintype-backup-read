@@ -1,0 +1,64 @@
+#!/bin/sh
+# Read-only access to this machine's configuration backup, for an SSH key that
+# can do nothing else. Meant to be the forced command of that key:
+#   restrict,command="/usr/local/sbin/tintype-backup-read" ssh-ed25519 AAAA... backup
+# The client sends one word (SSH_ORIGINAL_COMMAND):
+#   tar   a gzipped tar of the fixed list of paths (see below), on stdout
+#   sha   the sha256 of every regular file under the same list, on stdout
+# Anything else is refused. The list is fixed on this machine: the client
+# cannot name a path, so the key reads these files and no others. It changes
+# nothing.
+#
+# The list: PATHS below is the default (tintype, ocellus and their units). To
+# back up more, write /etc/default/tintype-backup-read (root-owned, sourced by
+# this script) with a PATHS="..." of your own, one path per line, relative to
+# / and with no leading slash. SKIP (one path) is left out of the backup.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+SKIP=
+PATHS="
+etc/tintype
+etc/ocellus
+var/lib/ocellus
+var/lib/tintype/settings.json
+var/lib/tintype/settings.history.json
+var/lib/tintype/storage.json
+var/lib/tintype/ocellus
+etc/systemd/system/tintype.service
+etc/systemd/system/tintype.service.d
+etc/systemd/system/ocellus.service
+etc/systemd/system/dma-heap-alias.service
+etc/systemd/system/net-watchdog.service
+etc/default/net-watchdog
+etc/systemd/system/journal-persist.service
+etc/systemd/journald.conf.d
+etc/systemd/system/node-exporter.service
+etc/systemd/system/pi-health.service
+etc/systemd/system/pi-health.timer
+etc/systemd/system/kernlog.service
+usr/local/sbin/pi-health
+usr/local/sbin/tintype-backup-read
+etc/default/tintype-backup-read
+usr/local/sbin/tintype-cert-install
+etc/default/tintype-cert-install
+etc/hostname
+"
+# shellcheck disable=SC1091 # the file is optional
+[ -r /etc/default/tintype-backup-read ] && . /etc/default/tintype-backup-read
+
+cd / || exit 1
+case "${SSH_ORIGINAL_COMMAND:-}" in
+tar)
+	# shellcheck disable=SC2086 # the list is split on purpose
+	exec nice -n 19 tar czf - --ignore-failed-read --exclude="${SKIP:-.none}" $PATHS 2>/dev/null
+	;;
+sha)
+	# shellcheck disable=SC2086
+	find $PATHS -type f ! -path "${SKIP:-.none}" -print0 2>/dev/null | sort -z |
+		nice -n 19 xargs -0 sha256sum
+	;;
+*)
+	echo "tintype-backup-read: send 'tar' or 'sha', nothing else" >&2
+	exit 2
+	;;
+esac

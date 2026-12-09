@@ -1,0 +1,7 @@
+# build outputs
+/tintype-linux-armv6
+/camctl-linux-armv6
+.DS_Store
+.claude/
+/.release/
+.ci/

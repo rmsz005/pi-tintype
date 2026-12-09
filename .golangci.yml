@@ -1,0 +1,25 @@
+# golangci-lint v2. "standard" = govet, ineffassign, staticcheck, unused
+# (+ errcheck, disabled below), plus a few cheap checks that pass today.
+version: "2"
+linters:
+  default: standard
+  disable:
+    # tintype deliberately ignores errors from best-effort calls (writing an
+    # HTTP response to a client that went away, SetDeadline, cleanup removes,
+    # forwarding an RTP packet). ~20 call sites would need `_ =` or handling;
+    # see README "CI" for the list before turning this back on.
+    - errcheck
+  enable:
+    - bodyclose
+    - copyloopvar
+    - misspell
+    - nilerr
+    - unconvert
+    - usestdlibvars
+  exclusions:
+    presets: [common-false-positives]
+    rules:
+      # "could apply De Morgan's law": style suggestion; the character-class
+      # test in dashboards reads better as written.
+      - linters: [staticcheck]
+        text: "QF1001:"

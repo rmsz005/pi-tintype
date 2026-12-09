@@ -1,0 +1,5 @@
+#!/bin/sh
+# Wi-Fi power save causes brcmfmac dropouts on the Pi Zero W under sustained upload.
+# (DietPi's "wireless-power off" needs iwconfig, which DietPi 10 no longer installs.)
+case "$IFACE" in wlan*) /usr/sbin/iw dev "$IFACE" set power_save off ;; esac
+exit 0

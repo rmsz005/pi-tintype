@@ -1,0 +1,28 @@
+# Pi health metrics on :9100 for Prometheus. The official
+# node_exporter build for ARMv6, with a small set of collectors to stay light
+# on a Pi Zero. pi-health adds what it can't see: the camera units' state and
+# restart counts (no D-Bus needed), journal error counts and throttling.
+[Unit]
+Description=Prometheus node_exporter (Pi health)
+After=network-online.target
+Wants=pi-health.timer
+
+[Service]
+DynamicUser=yes
+Environment=GOMAXPROCS=1 GOGC=50
+MemoryMax=48M
+Nice=10
+Restart=on-failure
+RestartSec=10
+ExecStart=/usr/local/bin/node_exporter \
+  --web.listen-address=:9100 \
+  --collector.disable-defaults \
+  --collector.cpu --collector.loadavg --collector.meminfo --collector.filesystem \
+  --collector.diskstats --collector.netdev --collector.hwmon --collector.thermal_zone \
+  --collector.time --collector.uname --collector.vmstat \
+  --collector.textfile --collector.textfile.directory=/run/pi-health \
+  "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|tmp|var/log)($$|/)" \
+  "--collector.netdev.device-include=^wlan0$$"
+
+[Install]
+WantedBy=multi-user.target

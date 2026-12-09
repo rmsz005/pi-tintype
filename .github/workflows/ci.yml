@@ -1,0 +1,126 @@
+# Tests, lint and the ARMv6 build of tintype. Also called by release.yml,
+# which publishes the binaries this workflow uploads.
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      version:
+        description: Version baked into tintype (the release tag)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  # github.workflow is the caller's name when called from release.yml, so the
+  # two never share (and cancel) a group.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  VERSION: ${{ inputs.version || format('dev-{0}', github.sha) }}
+  # The container user does not own the checkout: git refuses it, so Go cannot stamp VCS info (git config from the environment).
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: safe.directory
+  GIT_CONFIG_VALUE_0: "*"
+
+jobs:
+  # Jobs are chained with needs: so that cheap checks run first.
+  commits:
+    name: Commit messages (Conventional Commits)
+    runs-on: ubuntu-24.04
+    container: golang:1.26-bookworm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # A new branch or a rewritten history has no usable base: check the last commit.
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$BASE" "$HEAD"; then
+            BASE="$HEAD~1"
+          fi
+          tools/check-commit-msg.sh --range "$BASE..$HEAD"
+
+  go:
+    name: Go (gofmt, vet, test -race)
+    runs-on: ubuntu-24.04
+    container: golang:1.26-bookworm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "::error::not gofmt-ed:"; echo "$out"; exit 1; fi
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  lint:
+    name: golangci-lint
+    needs: go
+    runs-on: ubuntu-24.04
+    container: golang:1.26-bookworm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.14.0
+
+  dashboard:
+    name: Dashboard (touch + smoke tests, headless Chrome)
+    needs: go
+    runs-on: ubuntu-24.04
+    container: golang:1.26-bookworm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Install Chromium
+        run: apt-get update -q && apt-get install -y -q --no-install-recommends chromium
+      # Chrome's sandbox does not start in a container: CHROME_NO_SANDBOX=1 (tools/chrome.mjs).
+      - run: make ui-test
+        env:
+          CHROME: /usr/bin/chromium
+          CHROME_NO_SANDBOX: "1"
+      - run: make smoke-local
+        env:
+          CHROME: /usr/bin/chromium
+          CHROME_NO_SANDBOX: "1"
+
+  build:
+    name: Build tintype (linux/arm/v6)
+    needs: [lint, dashboard]
+    runs-on: ubuntu-24.04
+    container: golang:1.26-bookworm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install file
+        run: apt-get update -q && apt-get install -y -q --no-install-recommends file
+      - run: make build VERSION="$VERSION"
+      - name: Check binary
+        run: |
+          file tintype-linux-armv6 | tee /dev/stderr | grep -q 'ELF 32-bit LSB executable, ARM, EABI5'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tintype-linux-armv6
+          path: tintype-linux-armv6
+          if-no-files-found: error

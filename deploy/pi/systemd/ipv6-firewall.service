@@ -1,0 +1,13 @@
+[Unit]
+Description=Drop new IPv6 connections to the Pi (the dashboard has no login)
+DefaultDependencies=no
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/ipv6-firewall
+
+[Install]
+WantedBy=sysinit.target

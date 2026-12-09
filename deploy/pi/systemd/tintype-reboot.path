@@ -1,0 +1,10 @@
+[Unit]
+Description=Reboot cleanly when tintype asks (tintype runs without root)
+
+[Path]
+# tintype's self-healing writes this file (internal/restart);
+# tintype-reboot.service acts.
+PathExists=/run/tintype/reboot
+
+[Install]
+WantedBy=multi-user.target

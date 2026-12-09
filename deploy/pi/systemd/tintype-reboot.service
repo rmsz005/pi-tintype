@@ -1,0 +1,20 @@
+[Unit]
+Description=Clean reboot for tintype (started by tintype-reboot.path)
+# No root: when this unit is done, systemd itself reboots (SuccessAction=).
+SuccessAction=reboot
+
+[Service]
+Type=oneshot
+# Take the request first, so it is not acted on again after the reboot
+# (/run is empty then anyway) or in a loop if the reboot fails. "-": the
+# reboot happens even if the file is already gone.
+ExecStart=-/usr/bin/rm -f /run/tintype/reboot
+User=tintype
+Group=tintype
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/run/tintype
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes

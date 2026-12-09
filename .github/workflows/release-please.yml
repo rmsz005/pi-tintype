@@ -1,0 +1,47 @@
+# Releases, automated from Conventional Commits: run by hand (Actions > Run workflow),
+# release-please keeps a "release PR" up to date with the next version (from
+# the commit types) and the CHANGELOG. Merging that PR tags the release and
+# creates the GitHub release; release.yml then builds and attaches the binaries.
+name: Release Please
+
+on:
+  # Manual only: no runs on push.
+  workflow_dispatch: # Actions > Release Please > Run workflow, e.g. after renewing the token
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # tags, releases, CHANGELOG commits
+      pull-requests: write # the release PR
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          # A fine-grained token (Contents + Pull requests: read/write, this
+          # repo only), so CI runs on the release PR: GitHub doesn't start
+          # workflows for changes made with the workflow's own token.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # The release build is called directly rather than triggered by the tag,
+  # so it runs exactly once whichever token made the tag.
+  binaries:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write # upload the assets
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

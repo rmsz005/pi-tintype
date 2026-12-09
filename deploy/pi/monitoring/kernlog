@@ -1,0 +1,8 @@
+#!/bin/sh
+# Keeps the kernel log across reboots (/var/log is in RAM on DietPi): why the
+# Pi last restarted, then every kernel message as it happens. Run by
+# kernlog.service, without root.
+LOG=/var/lib/kernlog/kern.log
+[ -f "$LOG" ] && tail -n 5000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+echo "=== boot $(uptime -s) | reset $(vcgencmd get_rsts) (0x1000 power on, 0x20 watchdog/reboot) | $(vcgencmd get_throttled) | $(uname -r)" >> "$LOG"
+exec journalctl -k -f -n all -o short-iso >> "$LOG"

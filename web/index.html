@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#111413">
+<title>tintype</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/icons/manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="tintype"><link rel="stylesheet" href="/app.css">
+<!-- Fetch every module at once instead of discovering imports one by one. -->
+<link rel="modulepreload" href="/js/dom.js"><link rel="modulepreload" href="/js/format.js">
+<link rel="modulepreload" href="/js/bus.js"><link rel="modulepreload" href="/js/api.js">
+<link rel="modulepreload" href="/js/settings.js"><link rel="modulepreload" href="/js/status.js">
+<link rel="modulepreload" href="/js/live.js"><link rel="modulepreload" href="/js/focus.js">
+<link rel="modulepreload" href="/js/timelapse.js"><link rel="modulepreload" href="/js/gallery.js">
+<link rel="modulepreload" href="/js/lightbox.js"><link rel="modulepreload" href="/js/dashboards.js">
+<link rel="modulepreload" href="/js/player.js"><link rel="modulepreload" href="/js/save.js"><link rel="modulepreload" href="/js/schedule.js">
+<link rel="modulepreload" href="/js/nav.js"><link rel="modulepreload" href="/js/presets.js"><link rel="modulepreload" href="/js/freshness.js"><link rel="modulepreload" href="/js/framing.js"><link rel="modulepreload" href="/js/https.js"><link rel="modulepreload" href="/js/url.js">
+<script type="module" src="/js/main.js"></script>
+</head>
+<body data-tab="live">
+<!-- Four tabs, one question each. Bottom bar on phones, side rail on wide screens. -->
+<nav class="tabs" aria-label="Sections">
+  <a class="brand" href="/live" title="Live"><img src="/icons/icon.svg" alt="" width="40" height="40"><span>tintype</span></a>
+  <a href="/live" data-tab="live" title="Live (1)"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3z"/><path d="M15 10l6-3v10l-6-3"/></svg><span>Live</span></a>
+  <a href="/photos" data-tab="photos" title="Photos (2)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-11 11"/></svg><span>Photos</span></a>
+  <a href="/timelapse" data-tab="timelapse" title="Timelapse (3)"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span>Timelapse</span><i class="unsaved-dot" hidden></i></a>
+  <a href="/settings" data-tab="settings" title="Settings (4)"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Settings</span><i class="unsaved-dot" hidden></i></a>
+  <button class="keys-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+</nav>
+
+<main>
+<!-- ============ Live: is everything OK, and what does it see? ============ -->
+<section class="view" data-view="live">
+  <div class="topbar">
+    <h1 class="device"><span>Camera</span> <small id="cam-label">…</small></h1>
+    <span class="health"><span class="dot" id="st-dot"></span><b id="st-state">…</b></span>
+  </div>
+  <div class="live-layout">
+    <div class="live-main">
+      <div class="cam-error" id="cam-error" hidden></div>
+      <div class="video-wrap">
+        <video id="video" autoplay muted playsinline hidden></video>
+        <img id="poster" alt="" hidden>
+        <div class="overlay" id="video-msg" hidden></div>
+        <span class="live-badge" id="live-badge" hidden><i></i>LIVE</span>
+        <a class="hud-cam" id="hud-cam" href="/settings" hidden title="Camera profile in use: tap to edit"></a>
+        <div class="focus-marker" id="focus-marker" hidden title="Drag to move, drag a corner to resize">
+          <span data-corner="nw"></span><span data-corner="ne"></span><span data-corner="sw"></span><span data-corner="se"></span>
+          <span class="focus-unsaved" id="focus-unsaved"></span>
+        </div>
+        <!-- Controls of the running feed, on the feed (also in full screen). -->
+        <!-- Framing: zoom the live picture to part of the scene (framing.js). -->
+        <div class="frame-box" id="frame-box" hidden></div>
+        <span class="frame-hint" id="frame-hint" hidden>Draw a box around what you want to watch</span>
+        <button class="frame-chip" id="frame-chip" hidden title="Show the whole picture (double-tap toggles)"></button>
+        <div class="vid-ctrls">
+          <!-- Live quality, like a video player's quality menu: applies at once, with Undo (ADR 0016). -->
+          <button class="vid-btn q-btn" id="btn-quality" hidden aria-haspopup="menu" aria-expanded="false" title="Live quality"></button>
+          <button class="vid-btn" id="btn-frame" hidden title="Frame part of the picture: draw a box (or pinch, scroll)" aria-label="Frame part of the picture"><svg viewBox="0 0 24 24"><path d="M6 2v4H2M18 22v-4h4M6 6h12v12"/></svg></button>
+          <button class="vid-btn stop" id="btn-stop-live" hidden title="Stop live view (L)"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>Stop</button>
+          <button class="vid-btn th-btn" id="btn-theater" aria-pressed="false" title="Theater mode (T)" aria-label="Theater mode"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/></svg></button>
+          <button class="vid-btn fs-btn" id="btn-fs" hidden title="Full screen (double-click the video)" aria-label="Full screen">
+            <svg viewBox="0 0 24 24" id="fs-icon"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          </button>
+        </div>
+        <div class="q-menu" id="q-menu" hidden role="menu" aria-label="Live quality">
+          <button role="menuitemradio" data-res="standard" title="Less Wi-Fi"><b>Standard</b><small>1280×960</small></button>
+          <button role="menuitemradio" data-res="high" title="12% more detail per side, a little more Wi-Fi"><b>High</b><small>1440×1088</small></button>
+          <p>For every viewer</p>
+        </div>
+        <div class="live-off" id="live-off">
+          <button class="primary" id="btn-live" title="Start live view (L)">▶ Start live view</button>
+          <span id="poster-caption">Live view is off, so the camera is idle.</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="act primary" id="btn-shoot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>Take photo</span></button>
+        <button class="act" id="btn-focus" aria-pressed="false" title="Measure sharpness at your subject while you turn the lens (F)"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><circle cx="12" cy="12" r="3"/></svg>Focus assist</button>
+        <button class="act" id="btn-snap" hidden title="Save the current live frame to this device (low resolution)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>Snapshot</button>
+        <button class="act" id="btn-af" hidden title="Run one autofocus scan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>Focus now</button>
+      </div>
+      <div class="hint" id="shoot-hint"></div>
+    </div>
+    <div class="focus" id="focus" hidden>
+      <div class="focus-view" id="focus-view">
+        <div class="focus-scroll" id="focus-scroll">
+          <div class="focus-canvas"><img id="focus-img" alt="The focus box at 100%" draggable="false"></div>
+        </div>
+        <div class="focus-wait" id="focus-wait">Starting camera…</div>
+        <span class="focus-live" id="focus-live" hidden><i></i><span id="focus-live-text"></span></span>
+        <span class="focus-scale" id="focus-scale"></span>
+        <button class="focus-fs" id="btn-focus-fs" title="Full screen" aria-label="Full screen focus view">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+      </div>
+      <div class="focus-stats">
+        <div class="focus-numbers">
+          <div class="focus-score"><span>Sharpness</span> <b id="focus-val">–</b></div>
+          <div class="focus-best">best <b id="focus-best">–</b> <span id="focus-pct"></span></div>
+          <div class="focus-stable" id="focus-stable">–</div>
+          <button id="focus-reset">Reset best</button>
+        </div>
+        <div class="focus-bar"><div id="focus-fill"></div><div id="focus-peak"></div></div>
+        <canvas id="focus-graph" height="70" aria-label="Sharpness over the last 30 seconds"></canvas>
+      </div>
+      <div class="hint focus-hint">This view: the box at full sensor resolution, not the video. On the live picture, <b>drag the yellow box</b> to move it, <b>drag a corner</b> to resize it, <b>pinch</b> to scale it, or tap anywhere to move it there.
+        Turn the lens 1/16 turn at a time, let go, wait for <b>Steady</b>, and stop at the highest point. Readings while the camera moves are ignored.</div>
+    </div>
+    <div class="live-side">
+      <div class="status-card">
+        <button class="status-head" id="status-toggle" aria-expanded="false" aria-controls="status-more">
+          <span class="status-line" id="status-line">…</span>
+          <span class="status-sub" id="status-sub"></span>
+        </button>
+        <div class="status-more" id="status-more" hidden>
+          <dl>
+            <div><dt>Pi temperature</dt><dd id="st-temp">–</dd></div>
+            <div><dt>Free memory</dt><dd id="st-mem">–</dd></div>
+            <div><dt>SD card free</dt><dd id="st-disk">–</dd></div>
+            <div><dt>Live stream</dt><dd id="res-info">–</dd></div>
+          </dl>
+          <div class="status-foot">
+            <span>RTSP <code id="rtsp-url"></code></span>
+            <button class="dash-chip" id="dash-chip" aria-expanded="false" title="Dashboards open on any device">– open</button>
+          </div>
+        </div>
+      </div>
+      <div class="sect"><h2>Latest photos</h2><a href="/photos">See all</a></div>
+      <div class="strip" id="latest"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Photos: what did I capture? ============ -->
+<section class="view gallery" data-view="photos" hidden>
+  <div class="topbar">
+    <h1>Photos</h1><span class="count" id="g-count"></span>
+    <button class="link-btn" id="g-select">Select</button>
+  </div>
+  <div class="g-head">
+    <div class="filters" role="group" aria-label="Filter">
+      <button data-filter="all" aria-pressed="true">All</button>
+      <button data-filter="timelapse" aria-pressed="false">Timelapse</button>
+      <button data-filter="manual" aria-pressed="false">Manual</button>
+      <button data-filter="fav" aria-pressed="false">★ Favourites</button>
+      <button data-filter="archived" aria-pressed="false">Archived</button>
+    </div>
+    <button id="g-compact" class="g-opt" aria-pressed="false" title="Show 6 photos a day: 3 day and 3 night">Compact</button>
+    <div class="g-tools desktop-tools">
+      <select id="g-jump" aria-label="Jump to day"><option value="">Jump to day…</option></select>
+      <select id="g-sort" aria-label="Sort">
+        <option value="desc">Newest first</option>
+        <option value="asc">Oldest first</option>
+      </select>
+      <input type="range" id="g-size" class="desktop-only" min="110" max="360" step="10" value="180" aria-label="Thumbnail size" title="Thumbnail size">
+    </div>
+  </div>
+  <button class="play-card" id="tl-play"><span class="play-thumbs" id="play-thumbs"></span>
+    <span class="play-text"><b>▶ Play timelapse</b><small id="play-sub">pick a day or a range</small></span></button>
+  <div id="g-body"></div>
+  <div class="scrubber" id="scrubber" hidden aria-hidden="true"><div class="scrub-marks"></div><i class="scrub-thumb"></i><span class="scrub-bubble"></span></div>
+</section>
+
+<!-- ============ Timelapse: when does it shoot, and is it going well? ============ -->
+<section class="view" data-view="timelapse" hidden>
+  <div class="topbar"><h1>Timelapse</h1><button class="health tl-pill" id="tl-pill" aria-controls="tl-setup" title="Schedule &amp; health"></button></div>
+  <!-- The running planting and its age: tap to set it up (plantings.js). -->
+  <button class="tl-planting" id="tl-planting" aria-haspopup="dialog"></button>
+  <!-- Watch first: the player lives here (player.js moves it in);
+       the schedule, health and profiles fold away under it. -->
+  <div class="tl-player-slot" id="tl-player-slot"></div>
+  <button class="tl-setup-btn" id="tl-setup-btn" aria-controls="tl-setup" aria-expanded="false"><span><b>Schedule &amp; health</b><small>edit periods, checks, profiles</small></span><span class="chev" aria-hidden="true">›</span></button>
+  <div class="cols tl-setup" id="tl-setup" hidden>
+    <div class="card tl" id="tl-schedule">
+      <h2>Today <span class="h2-right" id="tl-next"></span></h2>
+      <div class="day-bar" id="day-bar" aria-label="The day's periods"></div>
+      <div class="day-ticks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <div class="sched-checks" id="sched-checks"></div>
+      <div class="periods" id="periods"></div>
+      <div class="period-foot">
+        <button class="link-btn" id="period-add">+ Add period</button>
+        <label>Outside periods <select id="default-profile" aria-label="Profile outside periods"></select></label>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card tl">
+        <h2>Health</h2>
+        <div class="checks">
+          <div class="ck"><span>Last photo</span><b id="hc-last">–</b></div>
+          <div class="ck"><span>Storage left</span><b id="hc-storage">–</b></div>
+          <button class="ck" id="hc-exposure" aria-controls="tl-exposure"><span>Exposure check</span><b>–</b></button>
+          <button class="ck" id="hc-focus" aria-controls="tl-focus"><span>Focus check</span><b>–</b></button>
+        </div>
+        <div class="tl-focus" id="tl-exposure" hidden>
+          <div id="tl-exposure-text"></div>
+          <canvas id="tl-exposure-graph" class="trend-graph" height="40" aria-label="Brightness of recent timelapse photos"></canvas>
+        </div>
+        <div class="tl-focus" id="tl-focus" hidden>
+          <div id="tl-focus-text"></div>
+          <canvas id="tl-focus-graph" height="40" aria-label="Sharpness of recent timelapse photos"></canvas>
+        </div>
+        <div class="tl-status" id="tl-status">…</div>
+        <div class="tl-status" id="tl-copies" hidden></div>
+      </div>
+      <div class="card tl">
+        <h2>Profiles <a class="h2-right" href="/settings/profiles">Edit</a></h2>
+        <div class="profile-chips" id="tl-profiles"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Settings: what you set once. A list of pages; on wide
+     screens the list and the open page sit side by side. ============ -->
+<section class="view settings" data-view="settings" hidden>
+  <div class="settings-list">
+    <div class="topbar"><h1>Settings</h1></div>
+    <div class="list">
+      <a class="li" href="/settings/profiles" data-link="profiles"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="t">Camera profiles<small id="sum-profiles"></small></span><span class="chev">›</span></a>
+      <a class="li" href="/settings/days" data-link="days"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></span><span class="t">Days<small id="sum-days"></small></span><span class="chev">›</span></a>
+      <a class="li" href="/timelapse?schedule" id="sched-link"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="t">Schedule<small id="sum-schedule"></small></span><span class="chev">›</span></a>
+      <a class="li" href="/settings/camera" data-link="camera"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="t">Camera &amp; live view<small id="sum-camera"></small></span><span class="chev">›</span></a>
+    </div>
+    <div class="list">
+      <a class="li" href="/settings/hook" data-link="hook"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 2v6M12 22v-4M4.9 4.9l3 3M16.1 16.1l3 3M2 12h6M18 12h4"/><circle cx="12" cy="12" r="3"/></svg></span><span class="t">Before each photo<small id="sum-hook"></small></span><span class="chev">›</span></a>
+      <a class="li" href="/settings/storage" data-link="storage"><span class="ico"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="t">Storage<small id="sum-storage"></small></span><span class="chev">›</span></a>
+      <a class="li" href="/settings/system" data-link="system"><span class="ico"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span><span class="t">Pi &amp; system<small id="sum-system"></small></span><span class="chev">›</span></a>
+      <a class="li" href="/settings/secure" data-link="secure"><span class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="t">Secure connection<small id="sum-secure"></small></span><span class="chev">›</span></a>
+      <a class="li" href="/settings/history" data-link="history"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span><span class="t">Change history<small id="sum-history"></small></span><span class="chev">›</span></a>
+      <button class="li" id="sys-dash"><span class="ico"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="14" height="10" rx="1"/><path d="M8 18h12V8"/></svg></span><span class="t">Open dashboards<small id="sum-dash"></small></span><span class="chev">›</span></button>
+    </div>
+  </div>
+
+  <div class="settings-page" data-page="profiles" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1 id="prof-title">Profile</h1><span class="health" id="prof-use"></span></div>
+    <div class="card">
+      <div class="rows" id="picture-rows"></div>
+      <button class="link-btn more-btn" id="more-toggle" aria-expanded="false" aria-controls="advanced-rows">More settings <small id="advanced-changed"></small></button>
+      <div class="rows" id="advanced-rows" hidden></div>
+    </div>
+  </div>
+
+  <div class="settings-page" data-page="camera" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1>Camera &amp; live view</h1><span class="health">all profiles</span></div>
+    <div class="card"><div class="rows" id="camera-rows"></div></div>
+  </div>
+
+  <div class="settings-page" data-page="days" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1>Days</h1></div>
+    <div class="card"><div class="rows" id="days-rows"></div></div>
+  </div>
+
+  <div class="settings-page" data-page="system" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1>Pi &amp; system</h1></div>
+    <div class="card">
+      <dl class="sys">
+        <div><dt>Pi temperature</dt><dd id="sys-temp">–</dd></div>
+        <div><dt>Free memory</dt><dd id="sys-mem">–</dd></div>
+        <div><dt>SD card free</dt><dd id="sys-disk">–</dd></div>
+        <div><dt>Photos</dt><dd id="sys-photos">–</dd></div>
+        <div><dt>Camera</dt><dd id="sys-camera">–</dd></div>
+        <div><dt>Versions</dt><dd id="versions">–</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <!-- A URL called before photos (hook.js, RFD 0011). -->
+  <div class="settings-page" data-page="hook" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1>Before each photo</h1></div>
+    <div class="card storage">
+      <p class="storage-state" id="hook-state"></p>
+      <dl class="sys" id="hook-info" hidden>
+        <div><dt>Calls</dt><dd id="hook-where">–</dd></div>
+        <div><dt>How long before</dt><dd id="hook-lead">–</dd></div>
+        <div><dt>Last call</dt><dd id="hook-last">–</dd></div>
+        <div><dt>Token</dt><dd id="hook-token">–</dd></div>
+      </dl>
+      <div class="rows" id="hook-rows" hidden></div>
+      <div class="hint" id="hook-how"></div>
+    </div>
+  </div>
+
+  <!-- Copies in S3-compatible storage (storage.js, RFD 0010). -->
+  <div class="settings-page" data-page="storage" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1>Storage</h1></div>
+    <div class="card storage">
+      <p class="storage-state" id="storage-state"></p>
+      <dl class="sys" id="storage-info" hidden>
+        <div><dt>Address</dt><dd id="storage-endpoint">–</dd></div>
+        <div><dt>Bucket · folder</dt><dd id="storage-where">–</dd></div>
+        <div><dt>Copied</dt><dd id="storage-copied">–</dd></div>
+        <div><dt>Waiting</dt><dd id="storage-waiting">–</dd></div>
+        <div><dt>Last copy</dt><dd id="storage-last">–</dd></div>
+        <div><dt>Last check of the bucket</dt><dd id="storage-check">–</dd></div>
+        <div><dt>Kept on the Pi</dt><dd>every photo</dd></div>
+        <div><dt>Keys</dt><dd>set on the Pi, never shown</dd></div>
+      </dl>
+      <p class="warn" id="storage-error" hidden></p>
+      <div class="storage-test" id="storage-test-box" hidden>
+        <button class="btn" id="storage-test">Test</button>
+        <ol class="storage-steps" id="storage-steps"></ol>
+      </div>
+      <div class="hint" id="storage-how"></div>
+    </div>
+  </div>
+
+  <!-- HTTPS with tintype's own certificate authority (https.js, ADR 0018). -->
+  <div class="settings-page" data-page="secure" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1>Secure connection</h1></div>
+    <div class="card secure">
+      <label class="secure-toggle" id="secure-toggle" hidden><span><b>Use the secure connection on this device</b><small id="secure-toggle-hint"></small></span><input type="checkbox" id="secure-use" role="switch"></label>
+      <p class="secure-state" id="secure-state"></p>
+      <p class="secure-trusted" id="secure-trusted" hidden></p>
+      <div id="secure-setup">
+        <div class="seg secure-os" id="secure-os" role="radiogroup" aria-label="This device">
+          <button data-os="ios" aria-pressed="false">iPhone · iPad</button><button data-os="mac" aria-pressed="false">Mac</button><button data-os="android" aria-pressed="false">Android</button><button data-os="windows" aria-pressed="false">Windows</button>
+        </div>
+        <ol class="secure-steps" id="secure-steps"></ol>
+      </div>
+      <div class="hint" id="secure-note"></div>
+    </div>
+  </div>
+
+  <div class="settings-page" data-page="history" hidden>
+    <a class="back" href="/settings">‹ Settings</a>
+    <div class="topbar"><h1>Change history</h1></div>
+    <div class="card"><div id="history" class="history"></div>
+      <div class="hint">The last 10 changes, from any device. Undo puts the values back as they were before that change.</div></div>
+  </div>
+</section>
+</main>
+
+<div class="selbar" id="selbar" hidden role="toolbar" aria-label="Selected photos">
+  <button id="sel-clear" class="icon-btn" aria-label="Clear selection">✕</button>
+  <b id="sel-count">0 selected</b>
+  <button id="sel-all">Select all</button>
+  <span class="spacer"></span>
+  <button id="sel-fav">★ Favourite</button>
+  <button id="sel-archive">Archive</button>
+  <button id="sel-delete" class="danger">Delete</button>
+
+</div>
+
+<!-- The timelapse player (player.js, RFD 0013): the photos' previews drawn
+     like a video on a canvas; ranges as chips, a video-player transport bar,
+     tap the picture to play or pause, drag across it to scrub. -->
+<div class="player" id="player" hidden role="dialog" aria-label="Timelapse player">
+  <div class="player-in">
+    <!-- Kept calm (the mocks of 2026-10-03, B): what's always there is close,
+         the range, ⋯ and the transport; the rest is in the ⋯ sheet. -->
+    <div class="player-head">
+      <button id="pl-close" class="pl-round pl-flat" aria-label="Close">✕</button>
+      <b>Timelapse</b>
+
+    </div>
+    <div class="player-stage" id="pl-stage">
+      <canvas id="pl-video" width="1280" height="960"></canvas>
+      <!-- Framing, as on the live view (framing.js): pinch, scroll, drag, or Frame and draw a box. -->
+      <div class="frame-box" id="pl-frame-box" hidden></div>
+      <span class="frame-hint" id="pl-frame-hint" hidden>Draw a box around what you want to watch</span>
+      <button class="frame-chip" id="pl-frame-chip" hidden title="Show the whole picture"></button>
+      <!-- Double-tap a side to jump, hold to play 2× (like a video app). -->
+      <div class="pl-ripple left" id="pl-rip-l"><span>⟲</span><em></em></div>
+      <div class="pl-ripple right" id="pl-rip-r"><span>⟳</span><em></em></div>
+      <div class="pl-fast" id="pl-fast">2× ▶▶</div>
+      <button class="pl-fs" id="pl-fs" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <div class="pl-big" id="pl-big" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+      <div class="player-msg" id="pl-msg" hidden></div>
+      <!-- The day, each time a new one starts while playing (the time itself is on the picture). -->
+      <div class="pl-daycard" id="pl-daycard"></div>
+      <div class="pl-days" id="pl-days" hidden role="dialog" aria-label="Pick a day">
+        <div class="pl-days-head"><b>Pick a day</b><button id="pl-days-close" class="pl-round" aria-label="Close">✕</button></div>
+        <div class="pl-days-list" id="pl-days-list"></div>
+      </div>
+    </div>
+    <div class="player-bar">
+      <!-- The whole timelapse, and the stretch playing (drag the handles). -->
+      <div class="pl-strip-head"><span class="pl-zoom"><button id="pl-zout" class="pl-zb" aria-label="Zoom the strip out" title="Zoom out (or scroll / pinch on the strip)">−</button><button id="pl-zin" class="pl-zb" aria-label="Zoom the strip in" title="Zoom in (or scroll / pinch on the strip)">+</button><span id="pl-strip-name">Whole timelapse</span></span><span id="pl-strip-txt"></span></div>
+      <div class="pl-strip" id="pl-strip">
+        <div class="pl-strip-bands" id="pl-strip-bands" aria-hidden="true"></div>
+        <div class="pl-win" id="pl-win" aria-hidden="true"><span class="pl-len" id="pl-len"></span></div>
+        <!-- Move markers (RFD 0015, moves.js): a filled diamond is the owner's, a hollow one detection's. -->
+        <div class="pl-moves" id="pl-moves"></div>
+        <div class="pl-now" id="pl-now" aria-hidden="true"></div>
+        <button class="pl-h" id="pl-ha" aria-label="Start of the selection"></button>
+        <button class="pl-h" id="pl-hb" aria-label="End of the selection"></button>
+        <span class="pl-snap" id="pl-snap" hidden></span>
+      </div>
+      <div class="pl-when"><b id="pl-time">–</b><span id="pl-pos"></span></div>
+      <!-- A tick at each midnight (the day under it) and fainter every 6 hours; the time above your finger. -->
+      <div class="pl-seek-wrap" id="pl-seek-wrap">
+        <!-- The bar is coloured by period: the profile its photos were taken with. -->
+        <div class="pl-bands" id="pl-bands" aria-hidden="true"></div>
+        <div class="pl-played" id="pl-played" aria-hidden="true"></div>
+        <div class="pl-ticks" id="pl-ticks" aria-hidden="true"></div>
+        <input type="range" id="pl-seek" min="0" max="0" value="0" aria-label="Frame">
+        <div class="pl-bubble" id="pl-bubble" aria-hidden="true"></div>
+      </div>
+      <div class="pl-daylabels" id="pl-daylabels" aria-hidden="true"></div>
+      <div class="pl-buttons">
+        <button id="pl-first" class="pl-round" aria-label="First frame" title="First frame (Home)"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5L9 12l10 7z"/></svg></button>
+        <button id="pl-prev" class="pl-round" aria-label="Back" title="Back (←), hold to keep going"><svg viewBox="0 0 24 24"><path d="M16 5L7 12l9 7z"/></svg></button>
+        <button id="pl-play" class="pl-main" aria-label="Play" title="Play or pause (space)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+        <button id="pl-next" class="pl-round" aria-label="Forward" title="Forward (→), hold to keep going"><svg viewBox="0 0 24 24"><path d="M8 5l9 7-9 7z"/></svg></button>
+        <button id="pl-last" class="pl-round" aria-label="Last frame" title="Last frame (End)"><svg viewBox="0 0 24 24"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5l10 7-10 7z"/></svg></button>
+      </div>
+      <!-- Moves: mark the photo on screen where the scene was moved (a pot, the camera, a plant),
+           name or remove the marker, jump to the one before or after. Hidden when the Pi doesn't know markers. -->
+      <div class="pl-move" id="pl-move" hidden>
+        <div class="pm-row">
+          <button id="pm-prev" class="pl-round pm-jump" aria-label="Previous move" title="Previous move ( [ )"><svg viewBox="0 0 24 24"><path d="M12 12l4-4 4 4-4 4z"/><path d="M8 6l-4 6 4 6"/></svg></button>
+          <button id="pm-main" class="pm-main"></button>
+          <button id="pm-next" class="pl-round pm-jump" aria-label="Next move" title="Next move ( ] )"><svg viewBox="0 0 24 24"><path d="M12 12L8 8l-4 4 4 4z"/><path d="M16 6l4 6-4 6"/></svg></button>
+        </div>
+        <p class="pm-info" id="pm-info" hidden><i class="mv" id="pm-dia"></i><span id="pm-info-text"></span></p>
+        <div class="pm-edit" id="pm-edit" hidden>
+          <input type="text" id="pm-name" maxlength="40" placeholder="Name it (optional)" aria-label="Name of this move" autocomplete="off" enterkeyhint="done">
+          <div class="pm-sugg" id="pm-sugg" role="group" aria-label="Suggested names"><button data-n="pot">pot</button><button data-n="camera">camera</button><button data-n="plant">plant</button></div>
+        </div>
+      </div>
+    </div>
+    <!-- The control board: what plays and how; saving and sharing
+         are what it gives. Beside the video on a computer, under it on a phone. -->
+    <aside class="pl-board" id="pl-board" aria-label="Timelapse controls">
+      <!-- Which stretch to play: they move the handles on the strip. -->
+      <div class="pl-seg" id="pl-seg" role="radiogroup" aria-label="Which photos">
+        <button role="radio" data-r="24h">24 h</button><button role="radio" data-r="7d">7 days</button><button role="radio" data-r="planting" id="pl-seg-planting" hidden>This planting</button><button role="radio" data-r="all">All</button><button role="radio" data-r="days" id="pl-seg-days" aria-haspopup="dialog">Days ▾</button>
+      </div>
+      <div class="pb-ft"><div><small>From</small><b id="pb-from">–</b></div><span aria-hidden="true">→</span><div><small>To</small><b id="pb-to">–</b></div></div>
+      <div class="pb-sec" id="pb-incl" hidden><h3>Include</h3><div class="pl-incl" id="pl-incl" role="group" aria-label="Periods in the video"></div></div>
+      <div class="pb-sec">
+        <div class="pb-row"><h3>Speed</h3><b id="pb-speed">10/s</b></div>
+        <input type="range" id="pl-speed" min="1" max="60" value="10" aria-label="Speed, photos a second">
+        <div class="pb-marks" aria-hidden="true"><span style="left:15.25%">10</span><span style="left:32.2%">20</span><span style="left:49.15%">30</span><span style="left:66.1%">40</span><span style="left:83.05%">50</span><span style="left:100%">60</span></div>
+      </div>
+      <div class="pb-sec"><h3>Jump by <small>‹ › and double taps</small></h3>
+        <div class="pl-seg pb-seg" id="pl-step" role="radiogroup" aria-label="Jump by">
+          <button data-step="photo" aria-pressed="false">Photo</button><button data-step="1h" aria-pressed="true">1 h</button><button data-step="6h" aria-pressed="false">6 h</button><button data-step="1d" aria-pressed="false">1 day</button>
+        </div>
+      </div>
+      <div class="pb-acts">
+        <button id="pl-loop" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/></svg>Loop</button>
+        <button id="pl-frame" title="Zoom to part of the picture: draw a box (or pinch, scroll, drag)"><svg viewBox="0 0 24 24"><path d="M6 2v4H2M18 22v-4h4M6 6h12v12"/></svg>Frame</button>
+      </div>
+      <div class="pb-result"><b id="pb-len">–</b><small id="pb-size"></small></div>
+      <div class="pb-btns">
+        <a id="pl-archive" class="btn" hidden target="_blank" rel="noopener" title="This stretch in the archive viewer (made there, not on the Pi): long timelapses, other saves"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Open in archive</a>
+        <button id="pl-share" title="Share or copy the link to this stretch"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Share</button>
+        <button id="pl-save" class="primary" title="Download this stretch as an MP4 video, at this speed"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>Save video</button>
+      </div>
+    </aside>
+  </div>
+  </div>
+</div>
+<div class="lb" id="lb" hidden>
+  <div class="lb-view" id="lb-view">
+    <img id="lb-img" alt="">
+    <!-- The photo's time, on top (the file stays as taken); downloads and copies get it burned in. -->
+    <canvas class="lb-stamp" id="lb-stamp" aria-hidden="true"></canvas>
+    <button class="lb-nav prev" id="lb-prev" aria-label="Previous">‹</button>
+    <button class="lb-nav next" id="lb-next" aria-label="Next">›</button>
+  </div>
+  <aside class="lb-side">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="lb-title"></h3>
+      <button id="lb-close" aria-label="Close">✕</button>
+    </div>
+    <dl id="lb-meta"></dl>
+    <div class="row-btns">
+      <button id="lb-fav">☆ Favourite</button>
+      <button id="lb-archive">Archive</button>
+      <button id="lb-copy" title="Copy the full-size photo (C)">Copy</button>
+      <button id="lb-share" title="Share or copy the link to this photo">Share</button>
+      <a id="lb-dl"><button>Download</button></a>
+      <button id="lb-del" class="danger">Delete</button>
+    </div>
+    <div class="keys desktop-only">
+      <kbd>←</kbd> <kbd>→</kbd> previous / next &nbsp; <kbd>Z</kbd> zoom to 100% &nbsp; wheel: zoom<br>
+      <kbd>F</kbd> favourite &nbsp; <kbd>A</kbd> archive &nbsp; <kbd>C</kbd> copy &nbsp; <kbd>D</kbd> download &nbsp; <kbd>Del</kbd> delete &nbsp; <kbd>Esc</kbd> close
+    </div>
+  </aside>
+</div>
+
+<div class="dash-panel" id="dash-panel" hidden>
+  <div class="dash-head"><b>Open dashboards</b><button id="dash-close-panel" aria-label="Close">✕</button></div>
+  <div id="dash-list"></div>
+  <button id="dash-close-others" class="danger-btn">Stop live view &amp; focus on all others</button>
+  <div class="hint">Each browser tab showing this page is a dashboard. Live view and focus assist keep the camera busy while any dashboard uses them. Stopping one turns those off on that device; the page itself keeps working.</div>
+</div>
+<!-- A planting: its name and Day 1 (or "today is Day N"); ending it; earlier ones (plantings.js). -->
+<div class="sheet-back" id="planting-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gs-title">
+    <h2 id="gs-title">This planting</h2>
+    <label class="gs-field"><span>Name</span><input id="gs-name" maxlength="40" autocomplete="off"></label>
+    <div class="gs-two">
+      <label class="gs-field"><span>Day 1 was</span><input type="date" id="gs-day1"></label>
+      <div class="gs-field"><span>so today is</span>
+        <div class="gs-step"><button id="gs-minus" aria-label="One day earlier">−</button><b id="gs-today">Day 1</b><button id="gs-plus" aria-label="One day later">+</button></div></div>
+    </div>
+    <p class="hint" id="gs-hint"></p>
+    <div class="gs-hist" id="gs-hist"></div>
+    <div class="sheet-acts"><button class="link-btn danger" id="gs-end">End this planting</button><span class="spacer"></span>
+      <button id="gs-cancel">Cancel</button><button class="primary" id="gs-save">Save</button></div>
+  </div>
+</div>
+<div class="sheet-back" id="period-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ps-title">
+    <h2 id="ps-title">Period</h2>
+    <div class="ps-grid" id="ps-grid"></div>
+    <div class="sheet-acts"><button class="link-btn danger" id="ps-remove">Remove period</button><span class="spacer"></span>
+      <button id="ps-cancel">Cancel</button><button class="primary" id="ps-done">Done</button></div>
+  </div>
+</div>
+<!-- Presets: ready-made looks for a profile, each shown as a photo of the
+     camera's view (presets.js): one big viewer whose zone (whole frame, focus
+     spot at 100%, or any area) stays put while you change look; a divider to
+     compare two; a grid to see all at once. -->
+<div class="looks" id="presets-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="pr-title">
+  <div class="looks-in">
+    <header class="looks-head">
+      <div class="looks-title"><h2 id="pr-title">Looks</h2><span id="pr-status" class="pr-status"></span></div>
+      <button id="pr-take">Take preview photos</button>
+      <button id="pr-close" class="pr-x" aria-label="Close">✕</button>
+    </header>
+    <div class="looks-bar">
+      <div class="seg" id="pr-zone" role="group" aria-label="Which part of the photo">
+        <button data-zone="whole" aria-pressed="true" title="Whole frame (W)">Whole</button>
+        <button data-zone="focus" aria-pressed="false" title="Your focus spot at 100% (S)">Focus<span class="wide-only"> spot</span></button>
+        <button data-zone="custom" aria-pressed="false" title="Draw a box, pinch or scroll to zoom anywhere">Custom</button>
+      </div>
+      <span class="spacer"></span>
+      <button id="pr-grid-btn" aria-pressed="false" title="All looks at once (G)">Grid</button>
+      <button id="pr-compare" aria-pressed="false" title="Compare two looks side by side (C)">Compare</button>
+    </div>
+    <div class="looks-main">
+      <div class="pr-viewer" id="pr-viewer">
+        <div class="pr-layer"><img id="pr-img-a" alt=""></div>
+        <div class="pr-layer pr-b" id="pr-layer-b" hidden><img id="pr-img-b" alt=""></div>
+        <div class="pr-divider" id="pr-divider" hidden><span>⇔</span></div>
+        <button class="pr-tag pr-tag-a" id="pr-tag-a" hidden></button>
+        <button class="pr-tag pr-tag-b" id="pr-tag-b" hidden></button>
+        <button class="pr-nav pr-prev" id="pr-prev" aria-label="Previous look">‹</button>
+        <button class="pr-nav pr-next" id="pr-next" aria-label="Next look">›</button>
+        <div class="pr-box" id="pr-box" hidden></div>
+        <span class="pr-hud" id="pr-hud"></span>
+        <span class="pr-hint" id="pr-hint"></span>
+      </div>
+      <div class="pr-grid" id="pr-grid" hidden></div>
+    </div>
+    <div class="pr-strip" id="pr-strip" role="listbox" aria-label="Looks"></div>
+    <footer class="looks-foot">
+      <div class="looks-what"><b id="pr-name"></b><span id="pr-vals"></span></div>
+      <button id="pr-use" class="primary">Use this look</button>
+    </footer>
+  </div>
+</div>
+<div class="savebar" id="savebar" role="region" aria-label="Unsaved settings">
+  <span id="save-status">All changes saved</span>
+  <button id="save-discard" hidden>Discard</button>
+  <button id="save-btn" class="primary" disabled>Review &amp; save</button>
+</div>
+<div class="modal" id="save-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="save-title">
+  <div class="modal-box">
+    <h2 id="save-title">Save changes?</h2>
+    <ul id="save-list" class="save-list"></ul>
+    <div id="save-result" class="save-result" aria-live="polite"></div>
+    <div class="modal-actions">
+      <button id="save-undo" hidden>Undo this save</button>
+      <button id="save-cancel">Cancel</button>
+      <button id="save-confirm" class="primary">Save</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="keys-help" hidden role="dialog" aria-label="Keyboard shortcuts">
+  <div class="modal-box keys-box"><h2>Keyboard shortcuts</h2><dl></dl><div class="modal-actions"><button>Close</button></div></div>
+</div>
+<!-- Delete: always asked in a dialog, with the photos it will delete. -->
+<div class="modal" id="sel-confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="sel-confirm-title">
+  <div class="modal-box confirm-box">
+    <h2 id="sel-confirm-title">Delete photos?</h2>
+    <div class="confirm-thumbs" id="sel-confirm-thumbs"></div>
+    <p id="sel-confirm-text"></p>
+    <p class="del-storage" hidden>Its copy in storage (what other archive viewers show) stays, unless you delete everywhere.</p>
+    <div class="modal-actions"><button id="sel-del-no">Cancel</button><button id="sel-del-yes" class="danger-solid">Delete</button><button id="sel-del-all" class="danger-solid" hidden>Delete everywhere</button></div>
+  </div>
+</div>
+<div class="modal" id="lb-confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="lb-confirm-title">
+  <div class="modal-box confirm-box">
+    <h2 id="lb-confirm-title">Delete this photo?</h2>
+    <div class="confirm-thumbs"><img id="lb-confirm-img" alt=""></div>
+    <p>It's deleted from the Pi for good: this can't be undone. To keep it out of sight instead, archive it.</p>
+    <p class="del-storage" hidden>Its copy in storage (what other archive viewers show) stays, unless you delete everywhere.</p>
+    <div class="modal-actions"><button id="lb-del-no">Cancel</button><button id="lb-del-yes" class="danger-solid">Delete</button><button id="lb-del-all" class="danger-solid" hidden>Delete everywhere</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+</body>
+</html>

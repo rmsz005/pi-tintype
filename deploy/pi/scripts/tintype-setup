@@ -1,0 +1,146 @@
+#!/bin/sh
+# Prepares the Pi for tintype's sandboxed unit (deploy/pi/systemd/tintype.service):
+# its own user, the group it shares with ocellus, and who owns its files.
+# Runs as root on the Pi; make install runs it (ssh <pi> sh -s < this file).
+# Safe to run again. Changes and rollback: docs/runbooks/sandbox-units.md.
+set -eu
+DATA=/var/lib/tintype
+
+# The camera socket is group ocellus only once ocellus runs as its own user.
+if [ "$(systemctl show -p User --value ocellus 2>/dev/null)" != ocellus ]; then
+	echo "tintype-setup: install ocellus's sandboxed unit first (in ocellus: make install)" >&2
+	exit 1
+fi
+# The colour profile goes in a file of tintype's that ocellus reads
+# (OCELLUS_TUNING_FILE); an older ocellus would ignore it.
+if ! systemctl show -p Environment --value ocellus | tr ' ' '\n' | grep -q '^OCELLUS_TUNING_FILE='; then
+	echo "tintype-setup: install a newer ocellus first (one that reads OCELLUS_TUNING_FILE; in ocellus: make install)" >&2
+	exit 1
+fi
+
+# No writes while files change hands; make install starts it again.
+systemctl stop tintype 2>/dev/null || true
+
+getent group ocellus >/dev/null || groupadd --system ocellus
+getent group tintype >/dev/null || groupadd --system tintype
+id -u tintype >/dev/null 2>&1 ||
+	useradd --system --gid tintype --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tintype
+usermod -a -G ocellus tintype
+
+# The data is tintype's (files root wrote before; ocellus's photos stay its own).
+# Not through links: a symbolic link (-h, ! -type l) or a hard link
+# (-links 1) to a file elsewhere keeps its owner; -xdev stays on this disk.
+# Directories always have 2+ links and cannot be hard links: kept in.
+mkdir -p "$DATA"
+find "$DATA" -xdev ! -type l \( -type d -o -links 1 \) -user root -exec chown -h tintype:tintype {} +
+# ocellus writes photos, thumbnails and previews here: group ocellus, setgid.
+for d in photos photos/thumbs photos/previews previews; do
+	mkdir -p "$DATA/$d"
+	chown tintype:ocellus "$DATA/$d"
+	chmod 2775 "$DATA/$d"
+done
+
+# The colour profile tintype picks: only its name, in $DATA/ocellus/tuning,
+# which ocellus reads (its unit's OCELLUS_TUNING_FILE). Group ocellus may
+# read the directory, nobody else. Not through a link: tintype owns $DATA.
+TUNING="$DATA/ocellus/tuning"
+LIBCAMERA_TUNING_DIR=/usr/share/libcamera/ipa/rpi/vc4
+if [ -L "$DATA/ocellus" ] || { [ -e "$DATA/ocellus" ] && [ ! -d "$DATA/ocellus" ]; }; then
+	echo "tintype-setup: $DATA/ocellus is not a directory: remove it and run again" >&2
+	exit 1
+fi
+mkdir -p "$DATA/ocellus"
+chown -h tintype:ocellus "$DATA/ocellus"
+chmod 2750 "$DATA/ocellus"
+
+# ocellus's environment, /etc/ocellus/env, is root's again: it can set any
+# variable (LD_PRELOAD). tintype could write it before, so what is in it is
+# not trusted: the colour profile moves to $TUNING if it is a safe name of a
+# shipped file, and only OCELLUS_CAMERA_WAIT=<digits> stays.
+mkdir -p /etc/ocellus
+chown root:root /etc/ocellus
+chmod 755 /etc/ocellus
+rm -f /etc/ocellus/env.tmp # tintype's half-written file, if any
+ENV=/etc/ocellus/env
+if [ -L "$ENV" ] || { [ -e "$ENV" ] && [ ! -f "$ENV" ]; }; then
+	echo "tintype-setup: warning: $ENV was not a plain file (a link?): removed" >&2
+	rm -f "$ENV"
+fi
+if [ -f "$ENV" ]; then
+	name=$(sed -n "s|^LIBCAMERA_RPI_TUNING_FILE=$LIBCAMERA_TUNING_DIR/\([A-Za-z0-9_.-]*\)\$|\1|p" "$ENV" | tail -n 1)
+	moved=
+	case "$name" in
+	"" | .*) ;;
+	*.json)
+		if [ "${#name}" -le 100 ] && [ -f "$LIBCAMERA_TUNING_DIR/$name" ]; then
+			moved=$name
+			if [ ! -e "$TUNING" ] && [ ! -L "$TUNING" ]; then
+				tmp=$(mktemp "$DATA/ocellus/.tuning.XXXXXX")
+				printf '%s\n' "$name" >"$tmp"
+				chown tintype:ocellus "$tmp"
+				chmod 640 "$tmp"
+				mv "$tmp" "$TUNING"
+				echo "tintype-setup: colour profile $name moved to $TUNING"
+			fi
+		fi
+		;;
+	esac
+	# Variables dropped, by name only (the values are not shown).
+	dropped=$(grep -Ev '^OCELLUS_CAMERA_WAIT=[0-9]+$' "$ENV" | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' |
+		{ if [ -n "$moved" ]; then grep -vx LIBCAMERA_RPI_TUNING_FILE; else cat; fi; } | cut -c1-64 | sort -u | tr '\n' ' ')
+	if [ -n "$dropped" ]; then
+		echo "tintype-setup: warning: dropped from $ENV (set them again by hand if you need them): $dropped" >&2
+	fi
+	tmp=$(mktemp /etc/ocellus/.env.XXXXXX)
+	grep -E '^OCELLUS_CAMERA_WAIT=[0-9]+$' "$ENV" >"$tmp" || true
+	if [ ! -s "$tmp" ]; then
+		rm -f "$tmp" "$ENV"
+		echo "tintype-setup: $ENV was empty without the colour profile: removed"
+	elif cmp -s "$tmp" "$ENV" && [ -n "$(find "$ENV" -maxdepth 0 -type f -user root -group root -perm 644 -links 1)" ]; then
+		rm -f "$tmp" # already root's and clean
+	else
+		chown root:root "$tmp"
+		chmod 644 "$tmp"
+		mv "$tmp" "$ENV"
+	fi
+fi
+# tintype could create files here while /etc/ocellus was its group's.
+# Nothing reads them, but name them so root can check and remove them.
+others=$(find /etc/ocellus -mindepth 1 ! -path "$ENV" -printf '%P ' | tr -c '[:print:]' '?')
+if [ -n "$others" ]; then
+	echo "tintype-setup: warning: /etc/ocellus holds files tintype could write before (check, then remove): $others" >&2
+fi
+
+# Secrets and the own certificate live in /etc/tintype: root's directory,
+# group tintype may read it, nobody but root writes it (the unit's
+# ProtectSystem=strict makes /etc read-only for tintype as well). Files
+# systemd reads (EnvironmentFile=: hook.env, s3.env) stay root's, mode 600.
+# Root jobs (acme.sh) write only here, never into tintype's own /var/lib/tintype.
+mkdir -p /etc/tintype/tls
+chown root:tintype /etc/tintype /etc/tintype/tls
+chmod 750 /etc/tintype /etc/tintype/tls
+# The own certificate and key (acme.sh writes them; it keeps owner and mode).
+find /etc/tintype/tls -xdev -mindepth 1 -maxdepth 1 -type f -links 1 \
+	-exec chown -h root:tintype {} + -exec chmod 640 {} +
+env=$(systemctl show -p Environment --value tintype | tr ' ' '\n')
+# The login token: tintype reads it itself and wants mode 600, so the file
+# (not the directory) becomes its own. Only a plain file inside /etc/tintype.
+token=$(echo "$env" | sed -n 's/^TINTYPE_TOKEN_FILE=//p')
+case "$token" in
+/etc/tintype/*)
+	if [ -f "$token" ] && [ ! -L "$token" ]; then
+		chown -h tintype:tintype "$token"
+		chmod 600 "$token"
+	fi
+	;;
+"") ;;
+*) echo "tintype-setup: warning: token $token is outside /etc/tintype: make it tintype's, mode 600, by hand" >&2 ;;
+esac
+# Other files it reads (its own certificate): only warn, they may be shared.
+for f in $(echo "$env" | sed -n 's/^TINTYPE_TLS_\(CERT\|KEY\)=//p'); do
+	case "$f" in
+	"$DATA"/*) echo "tintype-setup: warning: $f is in tintype's data, where root's acme.sh must not write: move it to /etc/tintype/tls (docs/runbooks/sandbox-units.md)" >&2 ;;
+	esac
+	runuser -u tintype -- test -r "$f" || echo "tintype-setup: warning: tintype cannot read $f" >&2
+done
+echo "tintype-setup: done"

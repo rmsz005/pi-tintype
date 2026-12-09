@@ -1,0 +1,22 @@
+[Unit]
+Description=Keep the kernel log across reboots (/var/lib/kernlog)
+After=systemd-journald.service
+
+[Service]
+ExecStart=/usr/local/sbin/kernlog
+Restart=always
+Nice=10
+# No root: the journal through group systemd-journal, vcgencmd through group
+# video. The log is in /var/lib/kernlog (an older root-owned one is taken over).
+DynamicUser=yes
+StateDirectory=kernlog
+SupplementaryGroups=systemd-journal video
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target

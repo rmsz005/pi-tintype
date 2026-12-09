@@ -1,0 +1,21 @@
+#!/bin/sh
+# The camera's dashboard and live stream have no login, and a Pi on a home network
+# often has a public IPv6 address. Without this, the router's IPv6 firewall is the
+# only thing between the camera and the internet. Drops new IPv6 connections to the
+# Pi on every interface, except loopback, the trusted ones below and link-local.
+# IPv4 is not touched. Safe to run again. Undo: ip6tables -D INPUT -j pi-in6
+#
+# TRUSTED: interfaces that may connect over IPv6 (a VPN). Set it in
+# /etc/default/ipv6-firewall; an interface that does not exist is harmless.
+set -eu
+TRUSTED="tailscale0"
+[ -r /etc/default/ipv6-firewall ] && . /etc/default/ipv6-firewall
+
+ip6tables -N pi-in6 2>/dev/null || ip6tables -F pi-in6
+ip6tables -A pi-in6 -i lo -j ACCEPT
+for i in $TRUSTED; do ip6tables -A pi-in6 -i "$i" -j ACCEPT; done
+ip6tables -A pi-in6 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+ip6tables -A pi-in6 -p ipv6-icmp -j ACCEPT    # neighbour discovery, address setup
+ip6tables -A pi-in6 -s fe80::/10 -j ACCEPT
+ip6tables -A pi-in6 -j DROP
+ip6tables -C INPUT -j pi-in6 2>/dev/null || ip6tables -I INPUT 1 -j pi-in6

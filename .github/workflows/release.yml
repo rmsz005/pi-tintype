@@ -1,0 +1,70 @@
+# Builds the release binary (all of CI, then tintype for ARMv6) and
+# attaches them, with SHA256SUMS, to the GitHub release release-please created.
+# Called by release-please.yml; can also be run by hand for an existing tag
+# (Actions > Release > Run workflow). Pull requests that touch the release
+# machinery get a dry run: the same build, uploaded as an artifact only.
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z)
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to (re)build the binaries for, e.g. v0.1.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ inputs.tag || 'v0.0.0-dryrun' }}
+
+  release:
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # attach the binaries to the release
+    env:
+      TAG: ${{ inputs.tag || 'v0.0.0-dryrun' }}
+      DRY_RUN: ${{ inputs.tag == '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: dist
+          pattern: tintype-linux-armv6
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          chmod +x dist/*
+          (cd dist && sha256sum tintype-linux-armv6 > SHA256SUMS && cat SHA256SUMS)
+          { echo '```'; cat dist/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Attach to the release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/tintype-linux-armv6 dist/SHA256SUMS THIRD_PARTY_NOTICES.md
+      - name: Upload dry-run release
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-dryrun
+          path: dist/

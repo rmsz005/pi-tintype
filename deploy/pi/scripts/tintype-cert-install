@@ -1,0 +1,104 @@
+#!/bin/sh
+# Installs tintype's own HTTPS certificate, for an SSH key that can do nothing
+# else. Meant to be the forced command of that key:
+#   from="<address of the renewing machine>",restrict,command="/usr/local/sbin/tintype-cert-install" ssh-ed25519 AAAA... cert
+# (from= makes the key work from that machine only. Dropbear refuses a line with
+# from=: there, leave it out and check the address in the settings file below:
+#   case "$SSH_CONNECTION" in "192.0.2.10 "*) ;; *) exit 1 ;; esac
+# )
+# Another machine renews the certificate (with its own DNS token) and sends
+# it here, so this machine holds no DNS credentials.
+#
+# The client sends, on stdin, one PEM bundle: the private key and the full
+# chain (leaf certificate first), the key before or after it, at most 64 KiB:
+#   cat fullchain.pem key.pem | ssh -i cert-key root@pi
+# The command it asks for (SSH_ORIGINAL_COMMAND) is ignored.
+#
+# Before anything changes, the bundle must hold one private key and at least
+# one certificate; the leaf must cover NAME, be valid now and for at least
+# MIN_DAYS more, match the key, and chain to a CA this machine trusts. Then the
+# key and the chain replace KEY and CERT (root:GROUP, 640), each by an atomic
+# rename, the key first. tintype reads them again when CERT changes (within
+# 10 minutes). Anything wrong: nothing changes, exit 1.
+#
+# Settings: /etc/default/tintype-cert-install (root-owned, sourced), NAME is
+# required:
+#   NAME=cam.example.com
+# Optional: CERT, KEY, OWNER, GROUP, MIN_DAYS, CAFILE (trusted roots; empty:
+# the system's), defaults below.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+umask 077
+NAME=
+CERT=/etc/tintype/tls/fullchain.pem
+KEY=/etc/tintype/tls/key.pem
+OWNER=root
+GROUP=tintype
+MIN_DAYS=7
+CAFILE=
+# shellcheck disable=SC1091 # the file is optional in tests
+[ -r /etc/default/tintype-cert-install ] && . /etc/default/tintype-cert-install
+
+fail() {
+	echo "tintype-cert-install: $*" >&2
+	logger -t tintype-cert-install "refused: $*" 2>/dev/null
+	exit 1
+}
+[ -n "$NAME" ] || fail "NAME is not set in /etc/default/tintype-cert-install"
+
+tmp=$(mktemp -d) || fail "no temp dir"
+trap 'rm -rf "$tmp"' EXIT
+
+# One byte past the limit tells a bundle that is too big.
+head -c 65537 > "$tmp/in"
+[ "$(wc -c < "$tmp/in")" -le 65536 ] || fail "bundle over 64 KiB"
+
+# Split: the private key block, and the certificate blocks in order.
+awk -v k="$tmp/key" -v c="$tmp/chain" '
+	/^-----BEGIN [A-Z ]*PRIVATE KEY-----$/ { out = k; nk++ }
+	/^-----BEGIN CERTIFICATE-----$/ { out = c; nc++ }
+	out { print > out }
+	/^-----END / { out = "" }
+	END { if (nk != 1 || nc < 1) exit 1 }
+' "$tmp/in" || fail "need exactly one private key and at least one certificate"
+
+openssl x509 -in "$tmp/chain" -out "$tmp/leaf" 2>/dev/null || fail "leaf certificate does not parse"
+openssl x509 -in "$tmp/leaf" -noout -checkhost "$NAME" 2>/dev/null | grep -q "does match" ||
+	fail "certificate does not cover $NAME"
+openssl x509 -in "$tmp/leaf" -noout -checkend $((MIN_DAYS * 86400)) > /dev/null 2>&1 ||
+	fail "certificate ends in less than $MIN_DAYS days"
+now=$(date +%s)
+start=$(date -d "$(openssl x509 -in "$tmp/leaf" -noout -startdate | cut -d= -f2)" +%s) ||
+	fail "certificate start date does not parse"
+[ "$start" -le $((now + 300)) ] || fail "certificate is not valid yet"
+
+kpub=$(openssl pkey -in "$tmp/key" -pubout 2>/dev/null) || fail "private key does not parse"
+cpub=$(openssl x509 -in "$tmp/leaf" -noout -pubkey 2>/dev/null)
+[ "$kpub" = "$cpub" ] || fail "key does not match the certificate"
+
+# The rest of the chain is the untrusted middle; the system CAs are the roots.
+awk 'n { print } /^-----END CERTIFICATE-----$/ { n = 1 }' "$tmp/chain" > "$tmp/mid"
+set --
+[ -n "$CAFILE" ] && set -- -CAfile "$CAFILE"
+[ -s "$tmp/mid" ] && set -- "$@" -untrusted "$tmp/mid"
+openssl verify -purpose sslserver "$@" "$tmp/leaf" > /dev/null 2>&1 || fail "chain does not verify"
+
+# Unchanged: leave the files (and tintype) alone.
+if cmp -s "$tmp/chain" "$CERT" && cmp -s "$tmp/key" "$KEY"; then
+	echo "tintype-cert-install: unchanged"
+	exit 0
+fi
+
+put() { # put <src> <dst>: same-directory temp file, then rename
+	install -o "$OWNER" -g "$GROUP" -m 640 "$1" "$2.new" && mv -f "$2.new" "$2"
+}
+[ -f "$KEY" ] && cp -p "$KEY" "$tmp/oldkey"
+put "$tmp/key" "$KEY" || fail "cannot write $KEY"
+if ! put "$tmp/chain" "$CERT"; then
+	# Keep the old pair matching: put the old key back.
+	[ -f "$tmp/oldkey" ] && put "$tmp/oldkey" "$KEY"
+	fail "cannot write $CERT"
+fi
+until=$(openssl x509 -in "$tmp/leaf" -noout -enddate | cut -d= -f2)
+logger -t tintype-cert-install "installed certificate for $NAME until $until" 2>/dev/null
+echo "tintype-cert-install: installed, until $until"

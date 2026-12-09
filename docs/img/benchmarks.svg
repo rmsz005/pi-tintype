@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="638" viewBox="0 0 960 638" role="img" aria-label="Benchmarks on a Raspberry Pi Zero W: before and after">
+<rect width="960" height="638" rx="18" fill="#111413"/>
+<text x="32" y="50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#eef1ee">Raspberry Pi Zero W, before and after</text>
+<text x="32" y="76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#97a39c">The real camera (OV5647, 5 MP), 30 s averages · tintype 0.3 + ocellus 0.2 → tintype 0.6 + ocellus 0.3</text>
+<rect x="760" y="38" width="12" height="12" rx="3" fill="#4b5450"/><text x="778" y="49" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#97a39c">before</text>
+<rect x="842" y="38" width="12" height="12" rx="3" fill="#e8b14b"/><text x="860" y="49" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#97a39c">now</text>
+<line x1="32" y1="96" x2="928" y2="96" stroke="#262c29"/>
+<text x="32" y="123" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#eef1ee">Live view: whole Pi busy</text>
+<text x="32" y="143" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#97a39c">one viewer, 1280×960 at 8 fps · lower is better</text>
+<rect x="360" y="110" width="260.1" height="16" rx="4" fill="#4b5450"/>
+<text x="628.1" y="123" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#97a39c">76.5%</text>
+<rect x="360" y="132" width="75.8" height="16" rx="4" fill="#e8b14b"/>
+<text x="443.8" y="145" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#eef1ee">22.3%</text>
+<rect x="820" y="114" width="108" height="30" rx="15" fill="none" stroke="#e8b14b" stroke-width="1.5"/>
+<text x="874" y="134" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e8b14b">−71%</text>
+<line x1="32" y1="166" x2="928" y2="166" stroke="#262c29"/>
+<text x="32" y="193" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#eef1ee">Live view: RAM of the camera stack</text>
+<text x="32" y="213" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#97a39c">ocellus + tintype (+ mediamtx before) · lower is better</text>
+<rect x="360" y="180" width="301.1" height="16" rx="4" fill="#4b5450"/>
+<text x="669.1" y="193" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#97a39c">62 MB</text>
+<rect x="360" y="202" width="145.7" height="16" rx="4" fill="#e8b14b"/>
+<text x="513.7" y="215" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#eef1ee">30 MB</text>
+<rect x="820" y="184" width="108" height="30" rx="15" fill="none" stroke="#e8b14b" stroke-width="1.5"/>
+<text x="874" y="204" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e8b14b">−52%</text>
+<line x1="32" y1="236" x2="928" y2="236" stroke="#262c29"/>
+<text x="32" y="263" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#eef1ee">Live view: first picture</text>
+<text x="32" y="283" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#97a39c">after tapping Start, camera running · lower is better</text>
+<rect x="360" y="250" width="289.0" height="16" rx="4" fill="#4b5450"/>
+<text x="657.0" y="263" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#97a39c">1.7 s</text>
+<rect x="360" y="272" width="71.4" height="16" rx="4" fill="#e8b14b"/>
+<text x="439.4" y="285" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#eef1ee">0.42 s</text>
+<rect x="820" y="254" width="108" height="30" rx="15" fill="none" stroke="#e8b14b" stroke-width="1.5"/>
+<text x="874" y="274" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e8b14b">4× faster</text>
+<line x1="32" y1="306" x2="928" y2="306" stroke="#262c29"/>
+<text x="32" y="333" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#eef1ee">Focus assist: readings per second</text>
+<text x="32" y="353" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#97a39c">crop, sharpness and tracking · higher is better</text>
+<rect x="360" y="320" width="154.5" height="16" rx="4" fill="#4b5450"/>
+<text x="522.5" y="333" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#97a39c">1/s</text>
+<rect x="360" y="342" width="309.1" height="16" rx="4" fill="#e8b14b"/>
+<text x="677.1" y="355" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#eef1ee">2/s</text>
+<rect x="820" y="324" width="108" height="30" rx="15" fill="none" stroke="#e8b14b" stroke-width="1.5"/>
+<text x="874" y="344" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e8b14b">2×</text>
+<line x1="32" y1="376" x2="928" y2="376" stroke="#262c29"/>
+<text x="32" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#eef1ee">Focus assist: CPU per reading</text>
+<text x="32" y="423" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#97a39c">928×768 px box · lower is better</text>
+<rect x="360" y="390" width="304.2" height="16" rx="4" fill="#4b5450"/>
+<text x="672.2" y="403" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#97a39c">340 ms</text>
+<rect x="360" y="412" width="120.8" height="16" rx="4" fill="#e8b14b"/>
+<text x="488.8" y="425" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#eef1ee">135 ms</text>
+<rect x="820" y="394" width="108" height="30" rx="15" fill="none" stroke="#e8b14b" stroke-width="1.5"/>
+<text x="874" y="414" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e8b14b">−60%</text>
+<line x1="32" y1="446" x2="928" y2="446" stroke="#262c29"/>
+<text x="32" y="473" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#eef1ee">Scheduled timelapse photo</text>
+<text x="32" y="493" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#97a39c">5 MP, camera idle before the slot · lower is better</text>
+<rect x="360" y="460" width="311.7" height="16" rx="4" fill="#4b5450"/>
+<text x="679.7" y="473" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#97a39c">3.3 s</text>
+<rect x="360" y="482" width="154.9" height="16" rx="4" fill="#e8b14b"/>
+<text x="522.9" y="495" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#eef1ee">1.64 s</text>
+<rect x="820" y="464" width="108" height="30" rx="15" fill="none" stroke="#e8b14b" stroke-width="1.5"/>
+<text x="874" y="484" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e8b14b">2× faster</text>
+<line x1="32" y1="516" x2="928" y2="516" stroke="#262c29"/>
+<text x="32" y="543" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#eef1ee">Back to a photo already viewed</text>
+<text x="32" y="563" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#97a39c">until it's on screen at full size · lower is better</text>
+<rect x="360" y="530" width="309.4" height="16" rx="4" fill="#4b5450"/>
+<text x="677.4" y="543" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#97a39c">728 ms</text>
+<rect x="360" y="552" width="3.0" height="16" rx="4" fill="#e8b14b"/>
+<text x="371.0" y="565" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#eef1ee">3 ms</text>
+<rect x="820" y="534" width="108" height="30" rx="15" fill="none" stroke="#e8b14b" stroke-width="1.5"/>
+<text x="874" y="554" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#e8b14b">240×</text>
+<text x="32" y="620" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#97a39c">Live view before: WebRTC through mediamtx; now: fragmented MP4 over HTTP straight from tintype (ADR 0013).</text>
+</svg>

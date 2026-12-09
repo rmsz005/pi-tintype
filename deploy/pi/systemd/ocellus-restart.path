@@ -1,0 +1,9 @@
+[Unit]
+Description=Restart ocellus when tintype asks (tintype runs without root)
+
+[Path]
+# tintype writes this file (internal/restart); ocellus-restart.service acts.
+PathExists=/run/tintype/restart-ocellus
+
+[Install]
+WantedBy=multi-user.target

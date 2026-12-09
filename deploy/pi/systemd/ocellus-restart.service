@@ -1,0 +1,24 @@
+[Unit]
+Description=Restart ocellus for tintype (started by ocellus-restart.path)
+# No root: systemd itself does the restart. Starting this unit stops ocellus
+# (Conflicts=), and when it is done systemd starts ocellus again (OnSuccess=).
+# Any ordering dependency makes the stop finish before ExecStart runs.
+Conflicts=ocellus.service
+After=ocellus.service
+OnSuccess=ocellus.service
+
+[Service]
+Type=oneshot
+# Take the request first, so a failed restart is not retried in a loop. A
+# request made during the restart starts this again. "-": ocellus starts
+# again even if the file is already gone.
+ExecStart=-/usr/bin/rm -f /run/tintype/restart-ocellus
+User=tintype
+Group=tintype
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/run/tintype
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes

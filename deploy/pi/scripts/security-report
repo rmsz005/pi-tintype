@@ -1,0 +1,105 @@
+#!/bin/sh
+# A fixed, read-only security report of this machine, as JSON lines on stdout.
+# Meant to be the forced command of an SSH key that can do nothing else:
+#   command="/usr/local/sbin/security-report",restrict ssh-ed25519 AAAA... audit
+# It ignores its arguments and SSH_ORIGINAL_COMMAND, changes nothing and runs
+# only for the moment it is called (nothing stays resident).
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+esc() { sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+printf '{"section":"meta","format":1,"host":"%s","time":"%s","kernel":"%s"}\n' \
+	"$(hostname | esc)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(uname -r | esc)"
+printf '{"section":"boot","since":"%s","boot_id":"%s"}\n' \
+	"$(uptime -s)" "$(cat /proc/sys/kernel/random/boot_id)"
+
+# Listening sockets: protocol, address:port, program.
+ss -H -ltnup 2>/dev/null | awk '{
+	prog = "-"; if (match($0, /users:\(\("[^"]*"/)) prog = substr($0, RSTART + 9, RLENGTH - 10)
+	printf "{\"section\":\"listen\",\"proto\":\"%s\",\"addr\":\"%s\",\"program\":\"%s\"}\n", $1, $5, prog
+}' | sort -u
+
+# Running services, each with the user it runs as (one systemctl show for all of them).
+# An empty User= means root, but with DynamicUser=yes systemd names the user after the unit.
+units=$(systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}')
+[ -z "$units" ] || printf '%s\n' "$units" | xargs systemctl show -p Id,User,DynamicUser -- 2>/dev/null | awk '
+	function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s }
+	function out() {
+		if (id == "") return
+		dyn = (dyn == "yes") ? "yes" : "no"
+		if (usr == "" && dyn == "yes") { usr = id; sub(/\.service$/, "", usr) }
+		if (usr == "") usr = "root"
+		printf "{\"section\":\"service\",\"unit\":\"%s\",\"user\":\"%s\",\"dynamic_user\":\"%s\"}\n", esc(id), esc(usr), dyn
+		id = usr = dyn = ""
+	}
+	/^$/ { out(); next }
+	{ k = $0; sub(/=.*/, "", k); v = substr($0, length(k) + 2) }
+	k == "Id" { id = v } k == "User" { usr = v } k == "DynamicUser" { dyn = v }
+	END { out() }'
+systemctl list-units --type=service --state=failed --no-legend --plain 2>/dev/null |
+	awk '{printf "{\"section\":\"failed\",\"unit\":\"%s\"}\n", $1}'
+
+# Keys that may log in, by fingerprint (same form as ssh-keygen -l), with their options.
+# Every home folder in /etc/passwd is read, also system users' (for example /var/lib/<user>).
+# "restricted" = the key line has a command="…" option (a forced command); their fingerprints are kept for the
+# ssh part. Other options alone (from=, no-pty, restrict) do not make a key restricted here.
+restricted=
+files=$(cut -d: -f6 /etc/passwd | sort -u | sed 's|/*$|/.ssh/authorized_keys|')
+while IFS= read -r f; do
+	[ -f "$f" ] || continue
+	while read -r line; do
+		case "$line" in '' | '#'*) continue ;; esac
+		key=$(printf '%s\n' "$line" | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) {print $i, $(i + 1); exit}}')
+		type=${key%% *}
+		fp=$(printf '%s' "${key#* }" | base64 -d 2>/dev/null | openssl dgst -sha256 -binary | base64 | tr -d '=')
+		case "${line%%"$type "*}" in *command=*) forced=true restricted="$restricted SHA256:$fp" ;; *) forced=false ;; esac
+		printf '{"section":"authorized_key","file":"%s","type":"%s","fingerprint":"SHA256:%s","restricted":%s}\n' "$f" "$type" "$fp" "$forced"
+	done < "$f"
+done <<EOF
+$files
+EOF
+
+# SSH logins and refusals of the last 7 days (dropbear or OpenSSH), newest last.
+# A successful login with a restricted key (a job that can only run its forced command, such as a log pull
+# once a minute) is not listed one by one: one "ssh-summary" line per user, key and source address gives the
+# count, the first and the last time (so the same key from a new address gets a line of its own). Everything else is listed, the newest 1500 at most, so the report stays under 2000 lines.
+# "ssh-window" says how many were listed and how many older ones were left out.
+journalctl -q --no-pager -o short-iso --since -7d -t dropbear -t sshd 2>/dev/null |
+	grep -E "auth succeeded|Accepted |Bad password|Failed |Login attempt|Max auth tries|Exit before auth" |
+	awk -v keys="$restricted" -v cap=1500 '
+	function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s }
+	BEGIN { n = split(keys, k, " "); for (i = 1; i <= n; i++) r[k[i]] = 1 }
+	{
+		ts = $1; msg = $0
+		sub(/^[^ ]+ +[^ ]+ +[^ ]+ +/, "", msg)
+		sub(/^\[[0-9]*\] [A-Z][a-z]* +[0-9]* [0-9:]* /, "", msg)
+		if (msg ~ /auth succeeded|Accepted / && match(msg, /SHA256:[A-Za-z0-9+\/]+/)) {
+			fp = substr(msg, RSTART, RLENGTH)
+			if (fp in r) {
+				user = "-"
+				if (match(msg, /for \047[^\047]*\047/)) user = substr(msg, RSTART + 5, RLENGTH - 6)
+				else if (match(msg, /for [^ ]+ from /)) user = substr(msg, RSTART + 4, RLENGTH - 10)
+				addr = "-"
+				if (match(msg, / from [^ ]+/)) {
+					addr = substr(msg, RSTART + 6, RLENGTH - 6)
+					if (msg !~ / from [^ ]+ port /) sub(/:[0-9]+$/, "", addr)
+					gsub(/^\[|\]$/, "", addr)
+				}
+				id = user SUBSEP fp SUBSEP addr
+				if (!(id in ok)) { order[++ids] = id; first[id] = ts }
+				ok[id]++; last[id] = ts
+				next
+			}
+		}
+		ev[++m] = msg; t[m] = ts
+	}
+	END {
+		from = m > cap ? m - cap + 1 : 1
+		for (i = from; i <= m; i++) printf "{\"section\":\"ssh\",\"time\":\"%s\",\"event\":\"%s\"}\n", t[i], esc(ev[i])
+		printf "{\"section\":\"ssh-window\",\"since\":\"-7d\",\"listed\":%d,\"left_out\":%d}\n", m - from + 1, from - 1
+		for (i = 1; i <= ids; i++) {
+			split(order[i], p, SUBSEP)
+			printf "{\"section\":\"ssh-summary\",\"user\":\"%s\",\"fingerprint\":\"%s\",\"from\":\"%s\",\"ok\":%d,\"first\":\"%s\",\"last\":\"%s\"}\n", esc(p[1]), p[2], esc(p[3]), ok[order[i]], first[order[i]], last[order[i]]
+		}
+	}'
+printf '{"section":"end"}\n'

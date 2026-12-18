@@ -77,7 +77,7 @@ type Status struct {
 type entry struct {
 	ETag string `json:"etag"` // of the JPEG
 	Meta string `json:"meta"` // hash of the info last sent
-	// Preview: the size of the preview copied (<name>.preview.jpg, RFD 0013);
+	// Preview: the size of the preview copied (<name>.preview.jpg);
 	// 0 = none yet. Players read it from the bucket for long stretches.
 	Preview int64 `json:"preview,omitempty"`
 }

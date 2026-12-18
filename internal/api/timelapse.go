@@ -78,7 +78,7 @@ func sortedKeys[V any](m map[string]V) []string {
 // (skipped ones too), "bytes": the previews' size, "moves": [{"i", "name",
 // "taken", "by", "score", "label"}, ...] the move markers whose
 // photo is among the frames, i its index in "frames"}. Players draw each photo's
-// preview (/photos/previews/<name>.jpg, RFD 0013).
+// preview (/photos/previews/<name>.jpg).
 func (s *Server) handleTimelapse(w http.ResponseWriter, r *http.Request) {
 	list, profiles := s.timelapseRange(r)
 	rows, total := make([][]any, len(list)), int64(0)

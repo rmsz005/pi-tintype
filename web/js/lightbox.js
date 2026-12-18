@@ -52,7 +52,7 @@ export function closeLightbox() {
 }
 
 // Loading, so moving through photos looks like a hand-cranked timelapse: the
-// photo's preview (~1280 px, RFD 0013: sharp on a screen, ~170 KB) replaces
+// photo's preview (~1280 px, sharp on a screen, ~170 KB) replaces
 // the one on screen only once it's decoded, with no thumbnail first, no
 // blur and no animation, and the next ones in your direction are kept
 // ready. Held arrows or a fast scrub show the newest photo that's ready.

@@ -1,7 +1,7 @@
 # Storage layout, version 1
 
-How tintype lays out the photos it copies to an S3-compatible bucket
-(RFD 0010). This page is the whole contract: a reader (a backup job, a
+How tintype lays out the photos it copies to an S3-compatible bucket.
+This page is the whole contract: a reader (a backup job, a
 timelapse service, a script) may rely on what's here and on nothing else in
 tintype.
 
@@ -110,7 +110,7 @@ hand, as one small object for the whole camera.
 How to read it:
 
 * The object is **optional**: it is missing on a camera that never had a
-  marker (or runs a tintype from before RFD 0015). Missing means no markers.
+  marker. Missing means no markers.
 * It is **rewritten as a whole** whenever the markers change, which happens
   after the photos it names were copied: detection comes about an hour after
   the move (it needs the photos that follow), and the owner edits at any

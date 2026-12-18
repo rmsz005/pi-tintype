@@ -1,6 +1,6 @@
 // The four tabs: Live · Photos · Timelapse · Settings. Each screen
 // has its own address (url.js): /live, /photos[/<day>], /timelapse[/<range>]
-// (the player is in the tab, RFD 0007; /play/<range> from before leads there),
+// (the player is in the tab; /play/<range> from before leads there),
 // /settings[/<page>], and the photo viewer over the others (/photo/<name>). Leaving Live
 // stops live view and focus assist: they keep the camera busy and nobody is
 // looking any more.

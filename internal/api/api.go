@@ -40,7 +40,7 @@ type Camera interface {
 // Deps are the parts the API serves.
 type Deps struct {
 	Version    string // tintype's version
-	ArchiveURL string // a viewer of the photos' archive, {from} and {to} = photo names ("" = none; RFD 0013)
+	ArchiveURL string // a viewer of the photos' archive, {from} and {to} = photo names ("" = none)
 	Settings   *settings.Store
 	Camera     Camera
 	Photos     *photos.Library
@@ -53,11 +53,11 @@ type Deps struct {
 	TLS        HTTPS             // the HTTPS side (nil: HTTPS off)
 	HTTPSPort  int
 	HTTPPort   int               // the plain-HTTP port, for a device that turns HTTPS off
-	Copies     *storage.Uploader // copies to S3 storage (nil: none, RFD 0010)
-	Keep       *storage.Expiry   // removes old photos from the camera (nil: never, RFD 0017)
-	Hook       *hook.Hook        // called before photos (nil: none, RFD 0011)
+	Copies     *storage.Uploader // copies to S3 storage (nil: none)
+	Keep       *storage.Expiry   // removes old photos from the camera (nil: never)
+	Hook       *hook.Hook        // called before photos (nil: none)
 	Health     *health.Checker   // the camera's health
-	Moves      *moves.Store      // the move markers (nil: none kept, RFD 0015)
+	Moves      *moves.Store      // the move markers (nil: none kept)
 	Guard      Guard             // the Host and cross-origin checks, and the login token
 }
 

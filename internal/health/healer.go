@@ -11,7 +11,7 @@ import (
 	"github.com/rmsz005/pi-tintype/internal/sdlog"
 )
 
-// Timeouts of the healing commands (RFD 0012, amendment 2026-10-11). A
+// Timeouts of the healing commands. A
 // kernel fault can leave processes stuck for good, so no command here may be
 // waited on without a limit.
 var (

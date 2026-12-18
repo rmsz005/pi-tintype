@@ -60,8 +60,8 @@ func TestSwitchingProfileSendsOnlyWhatDiffers(t *testing.T) {
 	}
 }
 
-// The live stamp's Day N goes as ocellus's generic stamp text (ocellus RFD
-// 0004), percent-encoded as ocellus reports it back; none outside a planting.
+// The live stamp's Day N goes as ocellus's generic stamp text,
+// percent-encoded as ocellus reports it back; none outside a planting.
 func TestDesiredStampText(t *testing.T) {
 	st, err := settings.Load(filepath.Join(t.TempDir(), "settings.json"))
 	if err != nil {
@@ -81,7 +81,7 @@ func TestDesiredStampText(t *testing.T) {
 		t.Errorf("before it: stamptext = %q (sent %v), want empty", got, ok)
 	}
 	if _, ok := s.desired(time.Now())["stampday"]; ok {
-		t.Error("stampday sent: ocellus refuses it since RFD 0004")
+		t.Error("stampday sent: ocellus refuses it")
 	}
 	if got := stampText("a b/c%"); got != "a%20b%2Fc%25" {
 		t.Errorf("stampText = %q", got)

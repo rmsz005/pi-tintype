@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// Logging in with the token (RFD 0016, layer 3). Without a token there is
+// Logging in with the token (layer 3). Without a token there is
 // nothing to log in to: both answer 404.
 
 // GET /login: the login page. POST /login {"token": "…"}: a right token

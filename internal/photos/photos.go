@@ -43,7 +43,7 @@ type Photo struct {
 	Brightness  float64    `json:"brightness,omitempty"` // mean luma 0-255 (exposure check)
 	Profile     string     `json:"profile,omitempty"`    // camera profile it was taken with ("" = before profiles)
 	Archived    bool       `json:"archived,omitempty"`   // in <dir>/archive (kept out of the gallery and the checks)
-	// The preview's pixel size (RFD 0013, amendment 2026-10-10); 0 for photos whose preview was made before it was recorded.
+	// The preview's pixel size; 0 for photos whose preview was made before it was recorded.
 	PreviewWidth  int `json:"previewWidth,omitempty"`
 	PreviewHeight int `json:"previewHeight,omitempty"`
 }
@@ -148,7 +148,7 @@ func Open(dir string) (*Library, error) {
 		}
 	}
 	// The H.264 timelapse frames of earlier versions (ADR 0017, replaced by
-	// previews in RFD 0013): no longer used.
+	// previews): no longer used.
 	for _, d := range []string{filepath.Join(dir, "frames"), filepath.Join(dir, "archive", "frames")} {
 		if _, err := os.Stat(d); err == nil {
 			go func() {

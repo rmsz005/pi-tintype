@@ -100,7 +100,7 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 		if g.mode != HostOff && !g.knownHost(r.Host) {
 			g.refused.Add(1)
 			name := printable(hostOnly(r.Host))
-			g.warnf("host", "api: unknown host name %q from %s (%s mode; RFD 0016)", name, clientIP(r), g.mode)
+			g.warnf("host", "api: unknown host name %q from %s (%s mode)", name, clientIP(r), g.mode)
 			if g.mode == HostEnforce {
 				http.Error(w, "unknown host name "+name+": add it to TINTYPE_ALLOWED_HOSTS", http.StatusForbidden)
 				return

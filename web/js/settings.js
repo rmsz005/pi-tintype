@@ -365,7 +365,7 @@ function dayStartRow() {
 }
 
 // Labels for change notices: every control above, plus settings changed elsewhere.
-// Which photos call the before-photo hook (RFD 0011; hook.js shows the rest).
+// Which photos call the before-photo hook.
 const HOOK = [
   { path: "hook.timelapse", label: "Timelapse photos", type: "toggle",
     hint: "Called the lead time before each scheduled photo; the photo is taken on time whatever it answers." },

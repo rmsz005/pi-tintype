@@ -27,7 +27,7 @@ type Settings struct {
 	Periods        []Period           `json:"periods"`
 	// Colour profile (libcamera tuning file) per sensor model, e.g. "ov5647" -> "ov5647_noir.json".
 	Tuning map[string]string `json:"tuning"`
-	// When a new day starts, and plantings with their Day 1 (RFD 0008, days.go).
+	// When a new day starts, and plantings with their Day 1 (days.go).
 	Days      Days       `json:"days"`
 	Plantings []Planting `json:"plantings"`
 	// Which photos call the before-photo hook, when one is set on the Pi

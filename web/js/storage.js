@@ -1,5 +1,5 @@
-// Settings › Storage: where photos are copied (S3-compatible storage, RFD
-// 0010), how far the copies are, the daily check of the bucket, and a Test.
+// Settings › Storage: where photos are copied (S3-compatible storage),
+// how far the copies are, the daily check of the bucket, and a Test.
 // Where copies go is set on the Pi, not here: keys stay out of the settings.
 import { $ } from "./dom.js";
 import { hhmm } from "./format.js";

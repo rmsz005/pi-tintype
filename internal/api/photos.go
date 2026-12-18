@@ -24,7 +24,7 @@ var listRun = strconv.FormatInt(time.Now().UnixNano(), 36)
 // newest first. day and planting are the photo's planting Day number and the planting's
 // place in the settings' plantings, counted from 1 (both 0 outside every planting):
 // the server alone decides them. "moves" beside it lists the move
-// markers (GET /api/moves, RFD 0015). This list grows by ~100 entries a
+// markers (GET /api/moves). This list grows by ~100 entries a
 // day, so it is compact, gzipped and ETag-cached; the ETag also names the
 // days and plantings, which change the numbers.
 func (s *Server) handlePhotoList(w http.ResponseWriter, r *http.Request) {

@@ -270,7 +270,7 @@ func TestGapCrossingsAreJudgedAgainstEachOther(t *testing.T) {
 }
 
 // A photo is judged once K+2 have come after it; fewer and the move is not
-// known yet (RFD 0015: about an hour late at ten minutes a photo).
+// known yet.
 func TestAMoveIsKnownAFewPhotosLate(t *testing.T) {
 	sc := newScene(9)
 	moved := sc.reaimed()

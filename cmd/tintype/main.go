@@ -64,7 +64,7 @@ var (
 	hookURL    = flag.String("hook-url", os.Getenv("TINTYPE_HOOK_URL"), "a URL to POST to before photos, e.g. to pause a fan that shakes the camera (default $TINTYPE_HOOK_URL; empty = none)")
 	hookBody   = flag.String("hook-body", envOr("TINTYPE_HOOK_BODY", `{"seconds":30}`), "the JSON body it's sent (default $TINTYPE_HOOK_BODY)")
 	hookLead   = flag.Duration("hook-lead", envDuration("TINTYPE_HOOK_LEAD", 15*time.Second), "how long before a photo it's called (default $TINTYPE_HOOK_LEAD)")
-	heal       = flag.Bool("heal", os.Getenv("TINTYPE_HEAL") == "1", "self-healing: restart ocellus, then reboot the Pi (at most once an hour; forced if a clean reboot hangs) when the camera keeps failing (default $TINTYPE_HEAL=1; RFD 0012)")
+	heal       = flag.Bool("heal", os.Getenv("TINTYPE_HEAL") == "1", "self-healing: restart ocellus, then reboot the Pi (at most once an hour; forced if a clean reboot hangs) when the camera keeps failing (default $TINTYPE_HEAL=1)")
 	cameraName = flag.String("camera-name", envOr("TINTYPE_CAMERA_NAME", hostname()), "this camera's folder in the bucket (default $TINTYPE_CAMERA_NAME, else the host name)")
 	// Who may use the API: host names against DNS rebinding, and
 	// origins besides the dashboard's own that may change things.

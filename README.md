@@ -1,16 +1,75 @@
+<div align="center">
+
 # tintype
 
-**A camera you run from a browser, made for a Raspberry Pi Zero.** Live view,
-5 MP photos with a proper library, scheduled timelapse with day and night
-profiles, and a focus assist that reads the full-resolution sensor. One Go
-binary, no database, no relay daemon. The whole Pi is 5% busy at rest and
-22% busy while you watch.
+**A camera you run from a browser, made for a Raspberry Pi Zero.** Live view, 5 MP photos with a proper library, scheduled timelapse with day and night profiles, and a focus assist that reads the full-resolution sensor. One Go binary, no database, no relay daemon.
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/rmsz005/pi-tintype?include_prereleases&sort=semver)](https://github.com/rmsz005/pi-tintype/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/rmsz005/pi-tintype/ci.yml?branch=main&label=CI)](https://github.com/rmsz005/pi-tintype/actions/workflows/ci.yml)
+[![Go](https://img.shields.io/github/go-mod/go-version/rmsz005/pi-tintype)](go.mod)
+[![Raspberry Pi Zero W](https://img.shields.io/badge/Raspberry%20Pi-Zero%20W%20%7C%20Zero%202%20W%20%7C%203%20%7C%204-c51a4a.svg)](#requirements)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+[Features](#features) ·
+[Screenshots](#screenshots) ·
+[Quick start](#quick-start) ·
+[Configuration](#configuration) ·
+[Benchmarks](#benchmarks) ·
+[Architecture](#how-it-fits-together) ·
+[FAQ](#faq) ·
+[Docs](#documentation) ·
+[Contributing](#contributing)
+
+<img src="docs/img/photos.png" alt="tintype's Photos tab: a library grouped by day, with a play-timelapse banner and filters" width="900">
+
+<sub>The Photos tab, on demo photos (a drawn seedling on a window sill, made for this README).</sub>
+
+</div>
+
+The whole Pi is 5% busy at rest and 22% busy while you watch.
 
 *Tintypes (1850s) made photography fast and cheap for everyone.*
 
-tintype is the app; **ocellus** (its own repository) is the camera server
-underneath, the only process that touches the camera. They talk over a small,
-versioned socket protocol and are released separately. You need both.
+tintype is the app; **[ocellus](https://github.com/rmsz005/pi-ocellus)** (its own
+repository) is the camera server underneath, the only process that touches the
+camera. They talk over a small, versioned socket protocol and are released
+separately. You need both.
+
+## Features
+
+* :video_camera: **Live view** about half a second behind the camera, over plain HTTP as
+  MP4, and over **RTSP** for VLC, NVRs and ffmpeg. Pinch, scroll or draw a box to frame part
+  of the scene.
+* :framed_picture: **A photo library** grouped by day, with filters, a date scrubber, select to
+  favourite, archive or delete, and a swipeable full-size viewer.
+* :alarm_clock: **Scheduled timelapse** with up to 5 periods a day, each with its own
+  camera profile (say *day*, and *night* for infrared) and interval. The camera wakes 4 s
+  before each photo.
+* :mag: **Focus assist** that reads the full-resolution sensor, twice a second.
+* :seedling: **Plant tracking:** start a planting and its "Day N" is stamped on the picture.
+* :art: **Looks as real photos of your scene:** pick a preset by swiping through previews of
+  your own picture and compare two with a divider.
+* :floppy_disk: **Safe settings:** nothing reaches the camera until you review it and press
+  Save; every change can be undone from the change history.
+* :package: **No database, no build step in the dashboard:** one Go binary, plain HTML,
+  CSS and ES modules, about 200 kB of dashboard served from the binary.
+
+## Screenshots
+
+On demo photos: a seedling drawn for this README, no real camera involved.
+
+| Timelapse player | Settings |
+|---|---|
+| ![Timelapse tab with the player, speed and range controls](docs/img/timelapse.png) | ![Settings tab with camera profile controls](docs/img/settings.png) |
+
+<div align="center">
+<img src="docs/img/phone-photos.png" alt="The Photos tab on a phone" width="260">
+<br><sub>The same dashboard on a phone: a bar of tabs at the bottom.</sub>
+</div>
+
+These captures come from a local tintype run with no camera attached, so the
+Live tab, which needs ocellus, is not shown.
 
 ## Requirements
 
@@ -99,6 +158,35 @@ assist, `P` take a photo, `?` lists them):
 Live video also goes out over **RTSP** (`rtsp://<pi>:8554/cam`) for VLC, NVRs
 and ffmpeg.
 
+## Configuration
+
+The dashboard holds the camera settings. The server itself is set with flags
+(or the matching environment variable, set in the unit or a drop-in). The most
+common ones; `tintype -help` lists all.
+
+| Flag | Environment | Default | What it does |
+|---|---|---|---|
+| `-listen` | | `:8080` | Dashboard HTTP address |
+| `-https` | | `:443` | Dashboard HTTPS address (`""` = no HTTPS) |
+| `-rtsp` | | `:8554` | RTSP address for live video |
+| `-photos` | | `/var/lib/tintype/photos` | Photo directory |
+| `-settings` | | `/var/lib/tintype/settings.json` | Settings file |
+| `-token-file` | `TINTYPE_TOKEN_FILE` | none | Login token file: every change then needs it ([Login token](#login-token-optional)) |
+| `-token-reads` | `TINTYPE_TOKEN_READS=1` | off | With a token file: photos and live video need it too |
+| `-allowed-hosts` | `TINTYPE_ALLOWED_HOSTS` | | More host names the dashboard may be opened by |
+| `-host-check` | `TINTYPE_HOST_CHECK` | `report` | Unknown host name: `report`, `enforce` or `off` |
+| `-trusted-origins` | `TINTYPE_TRUSTED_ORIGINS` | | Other origins allowed to change settings (for example a reverse proxy) |
+| `-s3-endpoint`, `-s3-region`, `-s3-bucket` | `AWS_ENDPOINT_URL`, `AWS_REGION`, `S3_BUCKET` | none | S3-compatible storage to copy photos to (empty = no copies) |
+| `-camera-name` | `TINTYPE_CAMERA_NAME` | the host name | This camera's folder in the bucket |
+| `-hook-url`, `-hook-body`, `-hook-lead` | `TINTYPE_HOOK_URL`, `TINTYPE_HOOK_BODY`, `TINTYPE_HOOK_LEAD` | none | A URL to POST to before each photo, for example to pause a fan that shakes the camera |
+| `-heal` | `TINTYPE_HEAL=1` | off | Self-healing: restart ocellus, then reboot the Pi (at most once an hour) when the camera keeps failing |
+| `-tls-dir`, `-tls-names`, `-tls-cert`, `-tls-key` | `TINTYPE_TLS_NAMES`, `TINTYPE_TLS_CERT`, `TINTYPE_TLS_KEY` | | HTTPS: a local certificate authority by default, or your own certificate |
+
+Photos in S3-compatible storage use the layout in
+[docs/storage-layout.md](docs/storage-layout.md); a companion app,
+[darkroom](https://github.com/rmsz005/darkroom-timelapse), reads it to make
+day videos.
+
 ## Benchmarks
 
 ![Benchmarks on a Raspberry Pi Zero W, before and after](docs/img/benchmarks.svg)
@@ -160,13 +248,15 @@ ahead of a full-resolution capture.
 
 ## How it fits together
 
+```mermaid
+flowchart LR
+    B["Browser"] -->|"HTTP :8080"| T["tintype (Go)<br/>dashboard, settings, photos,<br/>timelapse, live video"]
+    V["VLC, NVRs, ffmpeg"] -->|"RTSP :8554"| T
+    T <-->|"unix socket<br/>/run/ocellus/ocellus.sock"| O["ocellus (C++)<br/>the only process that<br/>touches the camera"]
+    O --> C[("Camera")]
+    T -.->|"optional copies"| S3[("S3-compatible<br/>storage")]
 ```
-browser ──HTTP :8080──► tintype (Go)  dashboard, settings, photos, timelapse,
-VLC ─────RTSP :8554──►    │         live video (MP4 over HTTP, RTSP; on demand)
-                          │  unix socket /run/ocellus/ocellus.sock
-                          ▼
-                       ocellus (C++)  the only process that touches the camera
-```
+
 
 * **tintype** (`cmd/`, `internal/`, `web/`): one settings file
   (`/var/lib/tintype/settings.json`, next to `photos/`) that is validated,
@@ -381,11 +471,55 @@ restarts, exposure) are in the lessons-learned section of the ocellus README.
   cameras have had little or no testing; no Raspberry Pi 5.
 * Built for a network you trust. Read [SECURITY.md](SECURITY.md) before use.
 
-This project was built with AI coding agents.
+## FAQ
+
+**Do I need ocellus too?**
+Yes. tintype never touches the camera; ocellus does. Install ocellus first
+(quick start, step 2).
+
+**Is there a login?**
+Not by default: the dashboard is built for a network you trust. You can add a
+token ([Login token](#login-token-optional)). Read [SECURITY.md](SECURITY.md)
+before you put the Pi on a shared network.
+
+**Does it work on a Pi 5, or with a USB webcam?**
+No to both. The Pi 5 has no hardware H.264 encoder, and ocellus drives CSI
+cameras through libcamera.
+
+**Where do the photos go?**
+To `/var/lib/tintype/photos` on the Pi. With an S3-compatible bucket
+configured, they are copied there too.
+
+**Why Go, with no database?**
+One small static binary fits the Pi Zero, and a settings file plus photo files
+on disk are enough. See the [ADRs](docs/adr/).
+
+## Documentation
+
+The [`docs/`](docs/README.md) folder holds the design documents (ADRs and
+RFDs), runbooks such as the [sandbox units runbook](docs/runbooks/sandbox-units.md),
+and the [storage layout](docs/storage-layout.md). Versions and what changed:
+the [GitHub Releases](https://github.com/rmsz005/pi-tintype/releases) page.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first, and follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[Apache License 2.0](LICENSE). Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+[Apache License 2.0](LICENSE). Third-party licenses (Go modules, IBM Plex
+fonts): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Third-party licenses (Go modules, IBM Plex fonts): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-Security: [SECURITY.md](SECURITY.md).
+## Acknowledgements
+
+Built with [ocellus](https://github.com/rmsz005/pi-ocellus) and
+[libcamera](https://libcamera.org); fonts by IBM Plex; releases by
+[release-please](https://github.com/googleapis/release-please).
+
+This project was built with AI coding agents.

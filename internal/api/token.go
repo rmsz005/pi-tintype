@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The optional login token (RFD 0016, layer 3). With -token-file set, every
+// The optional login token (layer 3). With -token-file set, every
 // change needs it (with -token-reads every read too), as an
 // "Authorization: Bearer" header or the cookie that /login sets. This stops
 // devices on the LAN, which the first two layers let through.

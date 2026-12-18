@@ -1,5 +1,5 @@
 // The timelapse player, the top of the Timelapse tab: a
-// flipbook of the timelapse photos' previews (RFD 0013, flipbook.js), each
+// flipbook of the timelapse photos' previews (flipbook.js), each
 // ~1280 px and cached by the browser for good, with their time and day drawn
 // on them. The Pi makes no video: "Save video" encodes one here (save.js).
 //
@@ -31,7 +31,7 @@ let custom = null;        // [from, to] (unix s) when the handles chose the stre
 let held = null;          // { resume } while a handle or the window is dragged (the strip)
 let wholeAt = new Map();  // photo name -> its index in whole
 let frameAt = new Map();  // photo name -> its index in frames (periods left out aren't there)
-// Each picture's time (and a planting's Day N, RFD 0008) in its corner, the
+// Each picture's time (and a planting's Day N) in its corner, the
 // same stamp as live and the photos (stamp.js: ocellus's font and place).
 const drawStamp = (g, f, w, h) => burnStamp(g, stampText({ taken: f[1], day: f[3] }), w, h);
 const video = createFlipbook($("pl-video"), {
@@ -301,7 +301,7 @@ on("status", (st) => { copiesOn = !!st.copies; });
 const viaStore = () => copiesOn && frames.length > 1 && frames[frames.length - 1][1] - frames[0][1] > 86400;
 const previewURL = (name) => `/photos/previews/${name}.jpg${viaStore() ? "?via=store" : ""}`;
 
-// The archive viewer (TINTYPE_ARCHIVE_URL, RFD 0013): the same stretch there,
+// The archive viewer (TINTYPE_ARCHIVE_URL): the same stretch there,
 // for long timelapses or when this browser can't make videos. Only a link:
 // nothing here depends on it.
 let archive = "";
@@ -358,7 +358,7 @@ function layoutStrip() {
   if (win) placeWin();
   if (win && frames.length) placeNow(frameWhole[index()]);
 }
-// Move markers (RFD 0015, moves.js). Edits show at once: the strip's marks,
+// Move markers (moves.js). Edits show at once: the strip's marks,
 // where the handles stick, and the control at the photo on screen.
 const moves = createMoves({
   onChange: () => { renderMarks(); renderMoveMarks(); placeMoves(); renderMove(); },
@@ -946,7 +946,7 @@ video.addEventListener("loadeddata", () => framing.render());
 // The picture, like a video app's: a tap plays or pauses; a double tap on
 // the left or right third jumps back or forward (by "Jump by", and again
 // with each further tap); holding it down plays 2× until you let go. A drag
-// sideways or up and down turns the reel (RFD 0014: right or up is
+// sideways or up and down turns the reel (right or up is
 // forward), and a flick keeps it turning, slowing to a stop; the mouse
 // wheel or a trackpad does the same. Framed (framing.js), a drag pans and
 // two fingers or Ctrl + wheel zoom.

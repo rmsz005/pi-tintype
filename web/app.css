@@ -1039,7 +1039,7 @@ kbd { font: 500 12px var(--mono); background: var(--panel-2); border: 1px solid 
 .player:fullscreen .player-stage { flex: 1 1 0; min-height: 0; align-self: center; width: auto; max-width: 100% !important; max-height: none !important; aspect-ratio: 4 / 3; border-radius: 0; background: #000; }
 .player:fullscreen .player-bar { flex: none; }
 
-/* The strip zooms (stripzoom.js, RFD 0014): the bands are one inner row,
+/* The strip zooms (stripzoom.js): the bands are one inner row,
    placed and sized by the view; drag its empty part to move along. */
 .pl-strip { cursor: grab; }
 .pl-strip-bands .pl-strip-in { position: absolute; top: 0; bottom: 0; display: flex; }
@@ -1081,7 +1081,7 @@ kbd { font: 500 12px var(--mono); background: var(--panel-2); border: 1px solid 
   .player:fullscreen .player-bar { gap: 2px; padding-bottom: 4px; }
 }
 
-/* Move markers (RFD 0015, moves.js). A diamond: filled when the owner marked
+/* Move markers (moves.js). A diamond: filled when the owner marked
    the move, hollow when detection found it. On the strip they sit on the
    bands, over the window; elsewhere (.mv alone) they are the legend. */
 .mv { display: inline-block; flex: none; width: 10px; height: 10px; transform: rotate(45deg); border: 2px solid var(--text); background: var(--text); box-shadow: 0 0 0 1px rgba(0,0,0,.6); }

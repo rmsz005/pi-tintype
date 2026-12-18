@@ -389,7 +389,7 @@ func TestPhotoListETagNamesTheRun(t *testing.T) {
 
 // Each frame carries its period's profile (none = the default one); skip=
 // leaves periods out of the list. Photos are listed whether or not they
-// have an H.264 frame (players draw previews: RFD 0013).
+// have an H.264 frame (players draw previews).
 func TestTimelapsePeriods(t *testing.T) {
 	s := newTestServer(t)
 	h := s.Handler()

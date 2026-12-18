@@ -26,7 +26,7 @@ var ErrBadPhoto = errors.New("not a readable JPEG")
 
 // PreviewWidth and PreviewHeight are the size asked of ocellus, and made by
 // makePreview from a photo that is at least that large in both directions
-// (RFD 0013, amendment 2026-10-10): the same on every camera and live resolution, so previews are
+//: the same on every camera and live resolution, so previews are
 // comparable pixel for pixel. A source smaller than that is not enlarged.
 const (
 	PreviewWidth  = 1280
